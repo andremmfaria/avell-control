@@ -104,3 +104,96 @@ class Rig:
 @pytest.fixture
 def rig(tmp_path: Path) -> Rig:
     return Rig(tmp_path)
+
+
+A62_MODEL = "Avell G1555 MUV / A62 MUV"
+
+
+class FakeSysfs:
+    """A /sys tree laid out like the real one with qc71_laptop loaded.
+
+    /sys/class/hwmon/hwmonN are symlinks into /sys/devices/platform/qc71_laptop/hwmon/, as on
+    the real system. Writes simply land in the files; `pwm1_enable` keeps what was written, so a
+    test simulates the firmware taking control back by writing 2 to it.
+    """
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.hwmon_class = root / "class" / "hwmon"
+        self.hwmon_class.mkdir(parents=True)
+        self.platform = root / "devices" / "platform" / "qc71_laptop"
+        self.battery = root / "class" / "power_supply" / "BAT0"
+        self._count = 0
+
+    def _chip(self, name: str, parent: Path, files: dict[str, str]) -> Path:
+        chip = parent / f"hwmon{self._count}"
+        chip.mkdir(parents=True)
+        (chip / "name").write_text(name + "\n")
+        for file, value in files.items():
+            (chip / file).write_text(value + "\n")
+        (self.hwmon_class / chip.name).symlink_to(chip)
+        self._count += 1
+        return chip
+
+    def add_qc71(self, *, pwm: bool = True) -> None:
+        self.platform.mkdir(parents=True)
+        (self.platform / "manual_control").write_text("0\n")
+        self.fan = self._chip(
+            "qc71_laptop.hwmon.fan",
+            self.platform / "hwmon",
+            {
+                "fan1_input": "2600",
+                "fan2_input": "2400",
+                "temp1_input": "55000",
+                "temp1_label": "fan1_temp",
+                "temp2_input": "50000",
+                "temp2_label": "fan2_temp",
+            },
+        )
+        if pwm:
+            self.pwm = self._chip(
+                "qc71_laptop.hwmon.pwm",
+                self.platform / "hwmon",
+                {"pwm1_enable": "2", "pwm1": "77", "pwm2": "77"},
+            )
+
+    def add_uniwill(self) -> None:
+        self.fan = self._chip(
+            "uniwill",
+            self.root / "devices" / "platform" / "uniwill" / "hwmon",
+            {"fan1_input": "2600", "fan2_input": "2400", "pwm1": "77", "pwm2": "77"},
+        )
+
+    def add_cpu(self, celsius: float = 50.0) -> None:
+        self.cpu = self._chip(
+            "coretemp",
+            self.root / "devices" / "platform" / "coretemp.0" / "hwmon",
+            {"temp1_input": str(int(celsius * 1000))},
+        )
+
+    def add_battery(self, *, limit: int | None = None) -> None:
+        self.battery.mkdir(parents=True)
+        (self.battery / "capacity").write_text("80\n")
+        (self.battery / "status").write_text("Discharging\n")
+        if limit is not None:
+            (self.battery / "charge_control_end_threshold").write_text(f"{limit}\n")
+
+    def set_model(self, name: str) -> None:
+        dmi = self.root / "class" / "dmi" / "id"
+        dmi.mkdir(parents=True, exist_ok=True)
+        (dmi / "product_name").write_text(name + "\n")
+
+    def set_temps(self, cpu: float, fan1: float | None = None, fan2: float | None = None) -> None:
+        (self.cpu / "temp1_input").write_text(f"{int(cpu * 1000)}\n")
+        if fan1 is not None:
+            (self.fan / "temp1_input").write_text(f"{int(fan1 * 1000)}\n")
+        if fan2 is not None:
+            (self.fan / "temp2_input").write_text(f"{int(fan2 * 1000)}\n")
+
+    def read(self, path: Path) -> str:
+        return path.read_text().strip()
+
+
+@pytest.fixture
+def sysfs(tmp_path: Path) -> FakeSysfs:
+    return FakeSysfs(tmp_path / "sys")
