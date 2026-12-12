@@ -313,6 +313,26 @@ def test_waits_for_the_module(tmp_path: Path, sysfs: FakeSysfs) -> None:
     assert rig.pwm("pwm1") == str(cooling.percent_to_pwm(40))
 
 
+def test_finds_a_module_loaded_after_startup_in_auto_mode(tmp_path: Path, sysfs: FakeSysfs) -> None:
+    # At boot udev may load qc71_laptop after the daemon started: the status must still show it.
+    sysfs.add_cpu()
+    rig = CoolingRig(tmp_path, sysfs)
+    rig.controller.startup()
+    assert rig.controller.found.driver == ""
+    assert rig.scheduler.pending == 1
+    changes = rig.changes
+    rig.scheduler.advance(cooling.RETRY_SECONDS)
+    assert rig.changes == changes  # nothing new, no change signal
+    assert rig.scheduler.pending == 1
+    sysfs.add_qc71()
+    rig.scheduler.advance(cooling.RETRY_SECONDS)
+    assert rig.controller.found.driver == "qc71_laptop"
+    assert rig.controller.cooling_snapshot()["control_available"] is True
+    assert rig.changes > changes
+    assert rig.scheduler.pending == 0
+    assert rig.pwm("pwm1_enable") == "2"  # auto mode leaves the fans to the firmware
+
+
 # --- persistence --------------------------------------------------------------------------
 def test_settings_persist(crig: CoolingRig, tmp_path: Path) -> None:
     crig.controller.set_curve("performance", ALLOW)

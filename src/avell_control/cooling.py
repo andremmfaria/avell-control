@@ -440,15 +440,20 @@ class CoolingController:
 
     # --- lifecycle ------------------------------------------------------------------
     def startup(self) -> None:
+        self._discover(announce=True)
+        self.apply()
+
+    def _discover(self, *, announce: bool = False) -> None:
+        """Look for the driver again; log it when it is new, or always with announce."""
+        previous = self.found.driver
         self.found = self.hardware.discover()
-        if self.found.driver:
+        if self.found.driver and (announce or self.found.driver != previous):
             log.info(
                 "fan driver %s (fan control %s, charge limit %s)",
                 self.found.driver,
                 "available" if self.found.can_control_fans else "not offered",
                 "available" if self.found.charge_limit_file else "not offered",
             )
-        self.apply()
 
     def shutdown(self) -> None:
         self._cancel_timers()
@@ -486,9 +491,10 @@ class CoolingController:
         self._cancel_timers()
         self._apply_charge_limit()
         self._apply_fans()
-        wants_driver = self.config.mode != "auto" or self.config.charge_limit is not None
-        if wants_driver and not self.found.driver:
-            # The module may load later (DKMS build after a kernel update, manual modprobe).
+        if not self.found.driver:
+            # The module may load after the daemon starts, even in auto mode, where the status
+            # still has to show it: at boot udev loads it when the WMI device appears, with no
+            # ordering against this service; later a DKMS build or a manual modprobe loads it.
             self._schedule_retry()
         self._notify()
 
@@ -552,7 +558,13 @@ class CoolingController:
 
     def _retry(self) -> None:
         self._retry_handle = None
-        self.found = self.hardware.discover()
+        previous = self.found
+        self._discover()
+        if not self.found.driver and self.found == previous:
+            # Still no driver and nothing else changed: keep waiting without telling listeners,
+            # so clients do not get a change signal every RETRY_SECONDS.
+            self._schedule_retry()
+            return
         self.apply()
 
     def _fail_safe(self, reason: str) -> None:

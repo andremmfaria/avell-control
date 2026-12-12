@@ -34,7 +34,7 @@ Things to check:
 - `sudo dmesg | grep -i qc71`: "WMI GUID not found" means the laptop does not have the Uniwill WMI interface, and the module cannot work on it.
 - `lsmod | grep uniwill`: the mainline `uniwill_laptop` module must not be loaded; the DKMS package blacklists it, but one loaded by hand stays until `sudo modprobe -r uniwill_laptop` or a reboot.
 
-The daemon looks for the module again every 10 seconds while a fan mode or charge limit is waiting, so it picks it up once it loads.
+The daemon looks for the module again every 10 seconds while it is missing, in every fan mode, so `avell-ctl fan status` shows it within 10 seconds of it loading (at boot udev may load it after the daemon starts). No restart is needed.
 
 ## Fans: "not offered by the driver"
 
