@@ -1,14 +1,14 @@
 # One definition for both packages. Build with:
-#   VERSION=0.1.2 nfpm package --packager deb --target dist/
-#   VERSION=0.1.2 nfpm package --packager rpm --target dist/
+#   VERSION=0.2.0 nfpm package --packager deb --target dist/
+#   VERSION=0.2.0 nfpm package --packager rpm --target dist/
 # The code is pure Python, so the packages are architecture independent (deb "all", rpm "noarch").
 #
-# Install location: the Python package goes to /usr/lib/avell-keyboard-rgb/avell_keyboard_rgb and
+# Install location: the Python package goes to /usr/lib/avell-control/avell_control and
 # the launchers in /usr/bin put that directory on PYTHONPATH. Debian uses python3/dist-packages and
 # Fedora uses python3.X/site-packages, and the latter changes with every Python release, so a
 # private directory is the only single noarch layout that works on both and on Python 3.14. It
 # also never touches the PEP 668 "externally managed" Python environment: pip is not involved.
-name: avell-keyboard-rgb
+name: avell-control
 arch: all
 platform: linux
 version: ${VERSION}
@@ -16,12 +16,21 @@ section: utils
 priority: optional
 maintainer: Andre Faria <andremmfaria@users.noreply.github.com>
 description: |
-  Daemon, CLI and GTK4 GUI for the 4 zone ITE 8291 (048d:ce00, rev 0.02) keyboard backlight.
-  Controls zone colours, brightness, firmware effects and software effects through a system
-  D-Bus service. Verified on one real rev 0.02 keyboard; see the documentation for the limits.
-vendor: avell-keyboard-rgb
-homepage: https://github.com/andremmfaria/avell-keyboard-rgb
+  Daemon, CLI and GTK4 GUI for the Avell A62 / G1555 MUV laptop. Controls the 4 zone ITE 8291
+  (048d:ce00, rev 0.02) keyboard backlight, and the fans and battery charge limit through the
+  qc71_laptop kernel module (shipped separately as avell-control-dkms). Everything goes through
+  a system D-Bus service; see the documentation for what is verified on real hardware.
+vendor: avell-control
+homepage: https://github.com/andremmfaria/avell-control
 license: MIT
+
+# The project was called avell-keyboard-rgb up to 0.1.2. Installing this package removes the old
+# one, whose daemon would otherwise compete for the same hidraw device. nfpm writes `replaces` as
+# Obsoletes in the rpm, which is what upgrades the old package there.
+replaces:
+  - avell-keyboard-rgb
+conflicts:
+  - avell-keyboard-rgb
 
 # Debian family names by default; the rpm overrides below use Fedora family names.
 depends:
@@ -45,129 +54,129 @@ overrides:
       - systemd
 
 contents:
-  - src: src/avell_keyboard_rgb
-    dst: /usr/lib/avell-keyboard-rgb/avell_keyboard_rgb
+  - src: src/avell_control
+    dst: /usr/lib/avell-control/avell_control
     type: tree
-  - src: deploy/bin/avell-rgb
-    dst: /usr/bin/avell-rgb
+  - src: deploy/bin/avell-ctl
+    dst: /usr/bin/avell-ctl
     file_info:
       mode: 0755
-  - src: deploy/bin/avell-rgbd
-    dst: /usr/bin/avell-rgbd
+  - src: deploy/bin/avell-ctld
+    dst: /usr/bin/avell-ctld
     file_info:
       mode: 0755
-  - src: deploy/bin/avell-rgb-gui
-    dst: /usr/bin/avell-rgb-gui
+  - src: deploy/bin/avell-control-gui
+    dst: /usr/bin/avell-control-gui
     file_info:
       mode: 0755
-  - src: deploy/avell-rgbd.service
-    dst: /usr/lib/systemd/system/avell-rgbd.service
+  - src: deploy/avell-ctld.service
+    dst: /usr/lib/systemd/system/avell-ctld.service
     file_info:
       mode: 0644
-  - src: deploy/99-avell-keyboard-rgb.rules
-    dst: /usr/lib/udev/rules.d/99-avell-keyboard-rgb.rules
+  - src: deploy/99-avell-control.rules
+    dst: /usr/lib/udev/rules.d/99-avell-control.rules
     file_info:
       mode: 0644
-  - src: deploy/avell-keyboard-rgb.sysusers
-    dst: /usr/lib/sysusers.d/avell-keyboard-rgb.conf
+  - src: deploy/avell-control.sysusers
+    dst: /usr/lib/sysusers.d/avell-control.conf
     file_info:
       mode: 0644
-  - src: deploy/io.github.andremmfaria.AvellRgb.conf
-    dst: /usr/share/dbus-1/system.d/io.github.andremmfaria.AvellRgb.conf
+  - src: deploy/io.github.andremmfaria.AvellControl.conf
+    dst: /usr/share/dbus-1/system.d/io.github.andremmfaria.AvellControl.conf
     file_info:
       mode: 0644
-  - src: deploy/io.github.andremmfaria.AvellRgb.service
-    dst: /usr/share/dbus-1/system-services/io.github.andremmfaria.AvellRgb.service
+  - src: deploy/io.github.andremmfaria.AvellControl.service
+    dst: /usr/share/dbus-1/system-services/io.github.andremmfaria.AvellControl.service
     file_info:
       mode: 0644
-  - src: deploy/io.github.andremmfaria.AvellRgb.policy
-    dst: /usr/share/polkit-1/actions/io.github.andremmfaria.AvellRgb.policy
+  - src: deploy/io.github.andremmfaria.AvellControl.policy
+    dst: /usr/share/polkit-1/actions/io.github.andremmfaria.AvellControl.policy
     file_info:
       mode: 0644
-  - src: deploy/io.github.andremmfaria.AvellRgbGui.desktop
-    dst: /usr/share/applications/io.github.andremmfaria.AvellRgbGui.desktop
+  - src: deploy/io.github.andremmfaria.AvellControl.desktop
+    dst: /usr/share/applications/io.github.andremmfaria.AvellControl.desktop
     file_info:
       mode: 0644
-  - src: deploy/io.github.andremmfaria.AvellRgbGui.svg
-    dst: /usr/share/icons/hicolor/scalable/apps/io.github.andremmfaria.AvellRgbGui.svg
+  - src: deploy/io.github.andremmfaria.AvellControl.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/io.github.andremmfaria.AvellControl.svg
     file_info:
       mode: 0644
-  - src: deploy/icons/16x16/io.github.andremmfaria.AvellRgbGui.png
-    dst: /usr/share/icons/hicolor/16x16/apps/io.github.andremmfaria.AvellRgbGui.png
+  - src: deploy/icons/16x16/io.github.andremmfaria.AvellControl.png
+    dst: /usr/share/icons/hicolor/16x16/apps/io.github.andremmfaria.AvellControl.png
     file_info:
       mode: 0644
-  - src: deploy/icons/32x32/io.github.andremmfaria.AvellRgbGui.png
-    dst: /usr/share/icons/hicolor/32x32/apps/io.github.andremmfaria.AvellRgbGui.png
+  - src: deploy/icons/32x32/io.github.andremmfaria.AvellControl.png
+    dst: /usr/share/icons/hicolor/32x32/apps/io.github.andremmfaria.AvellControl.png
     file_info:
       mode: 0644
-  - src: deploy/icons/48x48/io.github.andremmfaria.AvellRgbGui.png
-    dst: /usr/share/icons/hicolor/48x48/apps/io.github.andremmfaria.AvellRgbGui.png
+  - src: deploy/icons/48x48/io.github.andremmfaria.AvellControl.png
+    dst: /usr/share/icons/hicolor/48x48/apps/io.github.andremmfaria.AvellControl.png
     file_info:
       mode: 0644
-  - src: deploy/icons/64x64/io.github.andremmfaria.AvellRgbGui.png
-    dst: /usr/share/icons/hicolor/64x64/apps/io.github.andremmfaria.AvellRgbGui.png
+  - src: deploy/icons/64x64/io.github.andremmfaria.AvellControl.png
+    dst: /usr/share/icons/hicolor/64x64/apps/io.github.andremmfaria.AvellControl.png
     file_info:
       mode: 0644
-  - src: deploy/icons/128x128/io.github.andremmfaria.AvellRgbGui.png
-    dst: /usr/share/icons/hicolor/128x128/apps/io.github.andremmfaria.AvellRgbGui.png
+  - src: deploy/icons/128x128/io.github.andremmfaria.AvellControl.png
+    dst: /usr/share/icons/hicolor/128x128/apps/io.github.andremmfaria.AvellControl.png
     file_info:
       mode: 0644
-  - src: deploy/icons/256x256/io.github.andremmfaria.AvellRgbGui.png
-    dst: /usr/share/icons/hicolor/256x256/apps/io.github.andremmfaria.AvellRgbGui.png
+  - src: deploy/icons/256x256/io.github.andremmfaria.AvellControl.png
+    dst: /usr/share/icons/hicolor/256x256/apps/io.github.andremmfaria.AvellControl.png
     file_info:
       mode: 0644
-  - src: deploy/icons/512x512/io.github.andremmfaria.AvellRgbGui.png
-    dst: /usr/share/icons/hicolor/512x512/apps/io.github.andremmfaria.AvellRgbGui.png
+  - src: deploy/icons/512x512/io.github.andremmfaria.AvellControl.png
+    dst: /usr/share/icons/hicolor/512x512/apps/io.github.andremmfaria.AvellControl.png
     file_info:
       mode: 0644
   - src: README.md
-    dst: /usr/share/doc/avell-keyboard-rgb/README.md
+    dst: /usr/share/doc/avell-control/README.md
     file_info:
       mode: 0644
   - src: LICENSE
-    dst: /usr/share/doc/avell-keyboard-rgb/copyright
+    dst: /usr/share/doc/avell-control/copyright
     file_info:
       mode: 0644
   - src: todo.md
-    dst: /usr/share/doc/avell-keyboard-rgb/todo.md
+    dst: /usr/share/doc/avell-control/todo.md
     file_info:
       mode: 0644
   # The documentation keeps its repository layout (README.md next to docs/) so the relative
   # links between the files still work. docs/README.md cannot share a directory with README.md.
   - src: docs/README.md
-    dst: /usr/share/doc/avell-keyboard-rgb/docs/README.md
+    dst: /usr/share/doc/avell-control/docs/README.md
     file_info:
       mode: 0644
   - src: docs/install.md
-    dst: /usr/share/doc/avell-keyboard-rgb/docs/install.md
+    dst: /usr/share/doc/avell-control/docs/install.md
     file_info:
       mode: 0644
   - src: docs/usage.md
-    dst: /usr/share/doc/avell-keyboard-rgb/docs/usage.md
+    dst: /usr/share/doc/avell-control/docs/usage.md
     file_info:
       mode: 0644
   - src: docs/hardware.md
-    dst: /usr/share/doc/avell-keyboard-rgb/docs/hardware.md
+    dst: /usr/share/doc/avell-control/docs/hardware.md
     file_info:
       mode: 0644
   - src: docs/safety.md
-    dst: /usr/share/doc/avell-keyboard-rgb/docs/safety.md
+    dst: /usr/share/doc/avell-control/docs/safety.md
     file_info:
       mode: 0644
   - src: docs/troubleshooting.md
-    dst: /usr/share/doc/avell-keyboard-rgb/docs/troubleshooting.md
+    dst: /usr/share/doc/avell-control/docs/troubleshooting.md
     file_info:
       mode: 0644
   - src: docs/development.md
-    dst: /usr/share/doc/avell-keyboard-rgb/docs/development.md
+    dst: /usr/share/doc/avell-control/docs/development.md
     file_info:
       mode: 0644
   - src: docs/protocol.md
-    dst: /usr/share/doc/avell-keyboard-rgb/docs/protocol.md
+    dst: /usr/share/doc/avell-control/docs/protocol.md
     file_info:
       mode: 0644
   - src: docs/dbus-interface.md
-    dst: /usr/share/doc/avell-keyboard-rgb/docs/dbus-interface.md
+    dst: /usr/share/doc/avell-control/docs/dbus-interface.md
     file_info:
       mode: 0644
 

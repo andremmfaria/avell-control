@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from avell_keyboard_rgb import cli
+from avell_control import cli
 
 
 class FakeClient:

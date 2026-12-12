@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from avell_keyboard_rgb import protocol
-from avell_keyboard_rgb.hidraw import DeviceError, HidrawTransport, find_device, hidiocsfeature
+from avell_control import protocol
+from avell_control.hidraw import DeviceError, HidrawTransport, find_device, hidiocsfeature
 
 GOOD = (
     "DRIVER=hid-generic\nHID_ID=0003:0000048D:0000CE00\nHID_NAME=ITE Tech. Inc. ITE Device(8291)\n"

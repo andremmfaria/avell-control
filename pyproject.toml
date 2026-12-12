@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "avell-keyboard-rgb"
-version = "0.1.2"
-description = "Daemon, CLI and GTK4 GUI for the 4 zone ITE 8291 (rev 0.02) keyboard backlight"
+name = "avell-control"
+version = "0.2.0"
+description = "Daemon, CLI and GTK4 GUI for the Avell A62 / G1555 MUV: keyboard backlight, fans and battery"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
@@ -15,9 +15,9 @@ authors = [{ name = "Andre Faria" }]
 dependencies = []
 
 [project.scripts]
-avell-rgbd = "avell_keyboard_rgb.daemon:main"
-avell-rgb = "avell_keyboard_rgb.cli:main"
-avell-rgb-gui = "avell_keyboard_rgb.gui.app:main"
+avell-ctld = "avell_control.daemon:main"
+avell-ctl = "avell_control.cli:main"
+avell-control-gui = "avell_control.gui.app:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff", "mypy"]

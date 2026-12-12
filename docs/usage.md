@@ -1,6 +1,6 @@
 # Usage
 
-The `avell-rgb` command and the `avell-rgb-gui` window are both clients of the `avell-rgbd` daemon, which talks to the keyboard. See [install.md](install.md) for setting it up and [hardware.md](hardware.md) for what the keyboard can and cannot do. Changing the keyboard needs an active local session, explained in [safety.md](safety.md).
+The `avell-ctl` command and the `avell-control-gui` window are both clients of the `avell-ctld` daemon, which talks to the keyboard. See [install.md](install.md) for setting it up and [hardware.md](hardware.md) for what the keyboard can and cannot do. Changing the keyboard needs an active local session, explained in [safety.md](safety.md).
 
 ## Concepts
 
@@ -14,10 +14,10 @@ The `avell-rgb` command and the `avell-rgb-gui` window are both clients of the `
 ## Command line
 
 ```text
-avell-rgb [--version] [--bus {system,session}] COMMAND ...
+avell-ctl [--version] [--bus {system,session}] COMMAND ...
 ```
 
-`--bus session` is for development against a daemon on the session bus (see [development.md](development.md)). `avell-rgb --help` and `avell-rgb COMMAND --help` list everything; there is no man page.
+`--bus session` is for development against a daemon on the session bus (see [development.md](development.md)). `avell-ctl --help` and `avell-ctl COMMAND --help` list everything; there is no man page.
 
 | Command | What it does |
 |---|---|
@@ -50,23 +50,23 @@ Options of `effect`:
 Examples:
 
 ```text
-avell-rgb set ff0000 00ff00 0000ff ffffff
-avell-rgb set 3366ff
-avell-rgb zone 2 ff8800
-avell-rgb brightness 30
-avell-rgb effect wave --speed 8
-avell-rgb effect breathing --palette ff0000 0000ff
-avell-rgb effect static
-avell-rgb off
-avell-rgb profile save work
-avell-rgb profile load work
-avell-rgb software-effect start cpu-temp -o min_temp=45 -o max_temp=85
-avell-rgb software-effect stop
-avell-rgb identify 3
-avell-rgb status
+avell-ctl set ff0000 00ff00 0000ff ffffff
+avell-ctl set 3366ff
+avell-ctl zone 2 ff8800
+avell-ctl brightness 30
+avell-ctl effect wave --speed 8
+avell-ctl effect breathing --palette ff0000 0000ff
+avell-ctl effect static
+avell-ctl off
+avell-ctl profile save work
+avell-ctl profile load work
+avell-ctl software-effect start cpu-temp -o min_temp=45 -o max_temp=85
+avell-ctl software-effect stop
+avell-ctl identify 3
+avell-ctl status
 ```
 
-Errors from the daemon are printed as `avell-rgb: KIND: message` and the exit status is 1. Argument errors, such as a bad colour or zone, are rejected by the CLI before anything is sent.
+Errors from the daemon are printed as `avell-ctl: KIND: message` and the exit status is 1. Argument errors, such as a bad colour or zone, are rejected by the CLI before anything is sent.
 
 ## Effects
 
@@ -84,11 +84,11 @@ Setting colours, setting a firmware effect or running `effect static` stops a ru
 
 ## Profiles
 
-A profile is a named snapshot of the whole state: power, brightness, zones, the firmware effect and the software effect. Profiles are stored as JSON files in `/var/lib/avell-keyboard-rgb/profiles`. Names match `[A-Za-z0-9_.-]`, up to 64 characters, and cannot start with a dot.
+A profile is a named snapshot of the whole state: power, brightness, zones, the firmware effect and the software effect. Profiles are stored as JSON files in `/var/lib/avell-control/profiles`. Names match `[A-Za-z0-9_.-]`, up to 64 characters, and cannot start with a dot.
 
 ## GUI
 
-Start `avell-rgb-gui` from the application menu (Avell Keyboard RGB) or a terminal. The window has these parts:
+Start `avell-control-gui` from the application menu (Avell Control) or a terminal. The window has these parts:
 
 - A keyboard outline with four bands. Click a band to select that zone, then use the colour button to set its colour. The Flash button blinks the selected zone.
 - A switch for the backlight and a brightness slider (0 to 50).

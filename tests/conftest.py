@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from avell_keyboard_rgb.controller import Controller
-from avell_keyboard_rgb.effects import Sensors
-from avell_keyboard_rgb.hidraw import DeviceError
-from avell_keyboard_rgb.state import StateStore
+from avell_control.controller import Controller
+from avell_control.effects import Sensors
+from avell_control.hidraw import DeviceError
+from avell_control.state import StateStore
 
 
 class FakeScheduler:

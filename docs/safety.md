@@ -13,7 +13,7 @@ This page describes what the daemon sends to the keyboard and what permissions t
 ## No firmware writes, no flashing
 
 - The daemon never writes to the keyboard firmware. The mode frame's save byte is always 0, and the persist frame that an earlier experiment used, along with its `save` command, was removed from the code.
-- Persistence across power cycles is done by the daemon: it stores its own state in `/var/lib/avell-keyboard-rgb/state.json` and re-applies it at start, after resume from suspend, and when the keyboard comes back. The keyboard forgets its state at power off.
+- Persistence across power cycles is done by the daemon: it stores its own state in `/var/lib/avell-control/state.json` and re-applies it at start, after resume from suspend, and when the keyboard comes back. The keyboard forgets its state at power off.
 - No firmware update or flashing code exists in this project.
 - `raindrop` is rejected unless the caller passes `--allow-unverified`, because it did nothing on rev 0.02.
 
@@ -21,13 +21,13 @@ This page describes what the daemon sends to the keyboard and what permissions t
 
 | Piece | What it does |
 |---|---|
-| System user `avell-rgb` | The daemon runs as this unprivileged user, created by sysusers.d. It has no login |
-| udev rule | Gives the group `avell-rgb` access to the keyboard's hidraw node with mode 0660. It is never world-writable. The daemon picks the vendor interface by its usage page |
-| systemd unit | Runs as `avell-rgb` with sandboxing: no new privileges, no capabilities, `ProtectSystem=strict`, `ProtectHome`, no network, only hidraw character devices reachable, and a system call filter. Its state directory is `/var/lib/avell-keyboard-rgb` |
+| System user `avell-control` | The daemon runs as this unprivileged user, created by sysusers.d. It has no login |
+| udev rule | Gives the group `avell-control` access to the keyboard's hidraw node with mode 0660. It is never world-writable. The daemon picks the vendor interface by its usage page |
+| systemd unit | Runs as `avell-control` with sandboxing: no new privileges, no capabilities, `ProtectSystem=strict`, `ProtectHome`, no network, only hidraw character devices reachable, and a system call filter. Its state directory is `/var/lib/avell-control` |
 | D-Bus policy | Controls who may own the service name and call it on the system bus |
-| polkit action `io.github.andremmfaria.AvellRgb.control` | Needed for every method that changes the keyboard or the stored state. Allowed without a prompt for a local session that is active, denied otherwise |
+| polkit action `io.github.andremmfaria.AvellControl.keyboard` | Needed for every method that changes the keyboard or the stored state. Allowed without a prompt for a local session that is active, denied otherwise |
 
-Reading the state needs no authorisation, so anyone on the machine can run `avell-rgb status`. Profiles and state files are readable by anyone because the state directory mode is 0755 and the files are written with mode 0644; they contain colours and effect settings only.
+Reading the state needs no authorisation, so anyone on the machine can run `avell-ctl status`. Profiles and state files are readable by anyone because the state directory mode is 0755 and the files are written with mode 0644; they contain colours and effect settings only.
 
 The daemon is not root, so polkit only lets it check callers of other users if the action names the daemon user as owner, using the `org.freedesktop.policykit.owner` annotation. `deploy/check-deploy.sh` and `tests/test_deploy_policy.py` enforce that the annotation, the unit's `User=` and the sysusers name match. If you see "not authorized" on every change, see [troubleshooting.md](troubleshooting.md).
 

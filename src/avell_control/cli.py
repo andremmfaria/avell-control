@@ -1,4 +1,4 @@
-"""avell-rgb: command line client for the avell-rgbd daemon."""
+"""avell-ctl: command line client for the avell-ctld daemon."""
 
 from __future__ import annotations
 
@@ -11,20 +11,20 @@ from . import __version__, protocol
 
 EPILOG = """\
 examples:
-  avell-rgb set ff0000 00ff00 0000ff ffffff   four zone colours, left to right
-  avell-rgb set 3366ff                        all zones the same colour
-  avell-rgb zone 2 ff8800                     change one zone
-  avell-rgb brightness 30                     0 to 50
-  avell-rgb effect wave --speed 8             firmware effect, speed 0 to 10, higher is faster
-  avell-rgb effect breathing --palette ff0000 0000ff
-  avell-rgb effect static                     back to plain colours
-  avell-rgb off | on
-  avell-rgb profile save work | load work | list | delete work
-  avell-rgb software-effect start cpu-temp -o min_temp=45 -o max_temp=85
-  avell-rgb software-effect start fade -o period=60 -o colors=ff0000,0000ff
-  avell-rgb software-effect stop
-  avell-rgb identify 3                        flash zone 3
-  avell-rgb status
+  avell-ctl set ff0000 00ff00 0000ff ffffff   four zone colours, left to right
+  avell-ctl set 3366ff                        all zones the same colour
+  avell-ctl zone 2 ff8800                     change one zone
+  avell-ctl brightness 30                     0 to 50
+  avell-ctl effect wave --speed 8             firmware effect, speed 0 to 10, higher is faster
+  avell-ctl effect breathing --palette ff0000 0000ff
+  avell-ctl effect static                     back to plain colours
+  avell-ctl off | on
+  avell-ctl profile save work | load work | list | delete work
+  avell-ctl software-effect start cpu-temp -o min_temp=45 -o max_temp=85
+  avell-ctl software-effect start fade -o period=60 -o colors=ff0000,0000ff
+  avell-ctl software-effect stop
+  avell-ctl identify 3                        flash zone 3
+  avell-ctl status
 """
 
 
@@ -35,7 +35,7 @@ def _range_int(low: int, high: int, label: str) -> Any:
         except ValueError:
             raise argparse.ArgumentTypeError(f"{label} must be a whole number") from None
         if not low <= value <= high:
-            print(f"avell-rgb: {label} {value} clamped to {low}..{high}", file=sys.stderr)
+            print(f"avell-ctl: {label} {value} clamped to {low}..{high}", file=sys.stderr)
         return max(low, min(high, value))
 
     return parse
@@ -72,8 +72,8 @@ def _option(text: str) -> tuple[str, Any]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="avell-rgb",
-        description="Control the 4 zone keyboard backlight through the avell-rgbd daemon.",
+        prog="avell-ctl",
+        description="Control the 4 zone keyboard backlight through the avell-ctld daemon.",
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -195,7 +195,7 @@ def run(args: argparse.Namespace, client: Any) -> int:
         if len(colors) == 1:
             colors = colors * protocol.ZONE_COUNT
         if len(colors) != protocol.ZONE_COUNT:
-            print("avell-rgb: give 1 colour or exactly 4", file=sys.stderr)
+            print("avell-ctl: give 1 colour or exactly 4", file=sys.stderr)
             return 2
         client.set_zones(colors)
     elif cmd == "zone":
@@ -246,7 +246,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         return run(args, Client(args.bus))
     except ClientError as exc:
-        print(f"avell-rgb: {exc.kind}: {exc.message}", file=sys.stderr)
+        print(f"avell-ctl: {exc.kind}: {exc.message}", file=sys.stderr)
         return 1
 
 

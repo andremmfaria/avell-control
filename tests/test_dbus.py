@@ -14,8 +14,8 @@ import pytest
 
 pytest.importorskip("gi")
 
-from avell_keyboard_rgb import cli, dbus_api  # noqa: E402
-from avell_keyboard_rgb.dbus_client import Client, ClientError, Gio, GLib  # noqa: E402
+from avell_control import cli, dbus_api  # noqa: E402
+from avell_control.dbus_client import Client, ClientError, Gio, GLib  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 pytestmark = pytest.mark.skipif(shutil.which("dbus-daemon") is None, reason="dbus-daemon missing")

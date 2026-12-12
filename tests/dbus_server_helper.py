@@ -14,10 +14,10 @@ import gi
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib
 
-from avell_keyboard_rgb import dbus_api
-from avell_keyboard_rgb.controller import Controller
-from avell_keyboard_rgb.dbus_service import AllowAllAuthorizer, GLibScheduler, Service
-from avell_keyboard_rgb.state import StateStore
+from avell_control import dbus_api
+from avell_control.controller import Controller
+from avell_control.dbus_service import AllowAllAuthorizer, GLibScheduler, Service
+from avell_control.state import StateStore
 
 
 class DenyAuthorizer:

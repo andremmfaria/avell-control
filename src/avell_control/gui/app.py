@@ -1,4 +1,4 @@
-"""avell-rgb-gui entry point."""
+"""avell-control-gui entry point."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from .. import __version__  # noqa: E402
 from ..dbus_client import Client  # noqa: E402
 from .window import MainWindow  # noqa: E402
 
-APP_ID = "io.github.andremmfaria.AvellRgbGui"
+APP_ID = "io.github.andremmfaria.AvellControl"
 
 
 class App(Adw.Application):
@@ -31,7 +31,7 @@ class App(Adw.Application):
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="avell-rgb-gui", description="GTK4 front end for avell-rgbd."
+        prog="avell-control-gui", description="GTK4 front end for avell-ctld."
     )
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--bus", choices=("system", "session"), default="system")

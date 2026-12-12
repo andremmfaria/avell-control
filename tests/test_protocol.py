@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from avell_keyboard_rgb import protocol
+from avell_control import protocol
 
 
 def test_color_frame_layout() -> None:

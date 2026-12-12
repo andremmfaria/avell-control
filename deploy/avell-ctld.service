@@ -1,22 +1,22 @@
-# deploy/avell-rgbd.service
-# System daemon. Runs as the unprivileged avell-rgb user (created by sysusers.d), which owns
-# the keyboard's hidraw node through 99-avell-keyboard-rgb.rules. Started by udev when the
+# deploy/avell-ctld.service
+# System daemon. Runs as the unprivileged avell-ctl user (created by sysusers.d), which owns
+# the keyboard's hidraw node through 99-avell-control.rules. Started by udev when the
 # keyboard appears (SYSTEMD_WANTS) and by D-Bus activation when a client calls it.
 # Packages install it to /usr/lib/systemd/system/.
 [Unit]
 Description=Avell keyboard RGB daemon (ITE 8291 rev 0.02, 4 zones)
-Documentation=https://github.com/andremmfaria/avell-keyboard-rgb
+Documentation=https://github.com/andremmfaria/avell-control
 After=dbus.service
 
 [Service]
 Type=dbus
-BusName=io.github.andremmfaria.AvellRgb
-User=avell-rgb
-Group=avell-rgb
-ExecStart=/usr/bin/avell-rgbd
+BusName=io.github.andremmfaria.AvellControl
+User=avell-control
+Group=avell-control
+ExecStart=/usr/bin/avell-ctld
 Restart=on-failure
 RestartSec=2
-StateDirectory=avell-keyboard-rgb
+StateDirectory=avell-control
 StateDirectoryMode=0755
 
 # Hardening. Only hidraw character devices are reachable; no network, no capabilities.

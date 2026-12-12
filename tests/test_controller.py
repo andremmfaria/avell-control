@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import pytest
 
-from avell_keyboard_rgb import protocol
-from avell_keyboard_rgb.hidraw import DeviceError
-from avell_keyboard_rgb.state import InvalidArgument, ProfileNotFound, StateStore
+from avell_control import protocol
+from avell_control.hidraw import DeviceError
+from avell_control.state import InvalidArgument, ProfileNotFound, StateStore
 
 from .conftest import Rig
 
@@ -162,7 +162,7 @@ def test_state_persists_and_reapplies_on_startup(rig: Rig) -> None:
     rig.controller.set_brightness(7)
     rig.controller.flush()
     rig.take()
-    from avell_keyboard_rgb.controller import Controller
+    from avell_control.controller import Controller
 
     second = Controller(
         StateStore(rig.store.directory),
@@ -233,7 +233,7 @@ def test_hand_edited_bad_software_effect_dropped(rig: Rig) -> None:
     rig.store.state_file.write_text(
         json.dumps({"software": {"name": "fade", "options": {"fps": 500}}})
     )
-    from avell_keyboard_rgb.controller import Controller
+    from avell_control.controller import Controller
 
     c = Controller(rig.store, rig.scheduler, finder=lambda: None)
     assert c.state.software is None

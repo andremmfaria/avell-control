@@ -6,13 +6,13 @@ The open items and roadmap are in [todo.md](../todo.md). Install and runtime det
 
 | Path | Contents |
 |---|---|
-| `src/avell_keyboard_rgb/protocol.py` | All wire constants and frame builders, including the speed inversion |
-| `src/avell_keyboard_rgb/hidraw.py` | Device discovery and the `HIDIOCSFEATURE` ioctl |
-| `src/avell_keyboard_rgb/state.py` | State model, validation and the store for the state file and profiles |
-| `src/avell_keyboard_rgb/effects.py` | Software effects and the engine that paces them |
-| `src/avell_keyboard_rgb/controller.py` | Daemon logic without D-Bus |
-| `src/avell_keyboard_rgb/dbus_api.py`, `dbus_service.py`, `daemon.py` | The D-Bus contract, the service and the `avell-rgbd` entry point |
-| `src/avell_keyboard_rgb/dbus_client.py`, `cli.py`, `gui/` | The clients: shared D-Bus client, `avell-rgb` and `avell-rgb-gui` |
+| `src/avell_control/protocol.py` | All wire constants and frame builders, including the speed inversion |
+| `src/avell_control/hidraw.py` | Device discovery and the `HIDIOCSFEATURE` ioctl |
+| `src/avell_control/state.py` | State model, validation and the store for the state file and profiles |
+| `src/avell_control/effects.py` | Software effects and the engine that paces them |
+| `src/avell_control/controller.py` | Daemon logic without D-Bus |
+| `src/avell_control/dbus_api.py`, `dbus_service.py`, `daemon.py` | The D-Bus contract, the service and the `avell-ctld` entry point |
+| `src/avell_control/dbus_client.py`, `cli.py`, `gui/` | The clients: shared D-Bus client, `avell-ctl` and `avell-control-gui` |
 | `deploy/` | Launchers, systemd unit, udev rule, sysusers file, D-Bus and polkit files, desktop entry, icons, maintainer scripts and the deploy checks |
 | `docs/` | This documentation |
 | `tests/` | The test suite; `tests/hardware/` holds the interactive hardware test |
@@ -36,8 +36,8 @@ The `dev` extra in `pyproject.toml` lists the same tools.
 Run the daemon on a private session bus without a keyboard or root, then use the CLI against it:
 
 ```text
-avell-rgbd --bus session --no-polkit --state-dir /tmp/avell-state
-avell-rgb --bus session status
+avell-ctld --bus session --no-polkit --state-dir /tmp/avell-state
+avell-ctl --bus session status
 ```
 
 The daemon reports the keyboard as not found and retries. `--no-polkit` is refused on the system bus.
@@ -68,7 +68,7 @@ The suite uses a fake keyboard and a private D-Bus daemon, so no hardware or roo
 
 ## Packaging
 
-One `nfpm.yaml` builds an architecture independent `.deb` and `.rpm`. The code is installed under `/usr/lib/avell-keyboard-rgb` with launchers that set `PYTHONPATH` (see [install.md](install.md)). The documentation is installed to `/usr/share/doc/avell-keyboard-rgb/`. Build locally with nfpm:
+One `nfpm.yaml` builds an architecture independent `.deb` and `.rpm`. The code is installed under `/usr/lib/avell-control` with launchers that set `PYTHONPATH` (see [install.md](install.md)). The documentation is installed to `/usr/share/doc/avell-control/`. Build locally with nfpm:
 
 ```text
 VERSION=0.1.2 nfpm package --packager deb --target dist/
@@ -90,7 +90,7 @@ Releasing: change `version` in `pyproject.toml` and push to main. Tag Release cr
 
 ## Icons
 
-The master icon is `deploy/io.github.andremmfaria.AvellRgbGui.svg`. The PNGs from 16 to 512 pixels in `deploy/icons/` are generated from it with `deploy/render-icons.sh <python>`, where the interpreter can import cairosvg, and are committed. cairosvg is not a project dependency; install it into a throwaway virtual environment, as the script header describes. `nfpm.yaml` installs the SVG and the PNGs into the hicolor theme.
+The master icon is `deploy/io.github.andremmfaria.AvellControl.svg`. The PNGs from 16 to 512 pixels in `deploy/icons/` are generated from it with `deploy/render-icons.sh <python>`, where the interpreter can import cairosvg, and are committed. cairosvg is not a project dependency; install it into a throwaway virtual environment, as the script header describes. `nfpm.yaml` installs the SVG and the PNGs into the hicolor theme.
 
 ## Related documentation
 

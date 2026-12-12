@@ -1,20 +1,20 @@
 """The D-Bus contract: names and interface XML. Must match docs/dbus-interface.md."""
 
-BUS_NAME = "io.github.andremmfaria.AvellRgb"
-OBJECT_PATH = "/io/github/andremmfaria/AvellRgb"
-INTERFACE = "io.github.andremmfaria.AvellRgb1"
-POLKIT_ACTION = "io.github.andremmfaria.AvellRgb.control"
+BUS_NAME = "io.github.andremmfaria.AvellControl"
+OBJECT_PATH = "/io/github/andremmfaria/AvellControl"
+INTERFACE = "io.github.andremmfaria.AvellControl.Keyboard1"
+POLKIT_ACTION = "io.github.andremmfaria.AvellControl.keyboard"
 
-ERR_INVALID = "io.github.andremmfaria.AvellRgb.Error.InvalidArgument"
-ERR_NOT_AUTHORIZED = "io.github.andremmfaria.AvellRgb.Error.NotAuthorized"
-ERR_DEVICE = "io.github.andremmfaria.AvellRgb.Error.DeviceUnavailable"
-ERR_NOT_FOUND = "io.github.andremmfaria.AvellRgb.Error.NotFound"
+ERR_INVALID = "io.github.andremmfaria.AvellControl.Error.InvalidArgument"
+ERR_NOT_AUTHORIZED = "io.github.andremmfaria.AvellControl.Error.NotAuthorized"
+ERR_DEVICE = "io.github.andremmfaria.AvellControl.Error.DeviceUnavailable"
+ERR_NOT_FOUND = "io.github.andremmfaria.AvellControl.Error.NotFound"
 
 # Methods that need no polkit authorisation.
 READ_ONLY_METHODS = frozenset({"ListEffects", "ListProfiles", "GetState"})
 
 INTERFACE_XML = """<node>
-  <interface name="io.github.andremmfaria.AvellRgb1">
+  <interface name="io.github.andremmfaria.AvellControl.Keyboard1">
     <method name="SetZones">
       <arg type="as" name="colors" direction="in"/>
     </method>

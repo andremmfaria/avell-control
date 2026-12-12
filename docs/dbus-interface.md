@@ -1,30 +1,30 @@
 # D-Bus interface
 
-This is the contract between the daemon (`avell-rgbd`) and its clients (`avell-rgb`, `avell-rgb-gui`, anything else). It is independent of the implementation language: the daemon could be rewritten without touching the clients. A test checks that the XML below is identical to the one the daemon exports.
+This is the contract between the daemon (`avell-ctld`) and its clients (`avell-ctl`, `avell-control-gui`, anything else). It is independent of the implementation language: the daemon could be rewritten without touching the clients. A test checks that the XML below is identical to the one the daemon exports.
 
 ## Names
 
 | Item | Value |
 |---|---|
 | Bus | system bus (`--bus session` exists for development and tests only) |
-| Well-known name | `io.github.andremmfaria.AvellRgb` |
-| Object path | `/io/github/andremmfaria/AvellRgb` |
-| Interface | `io.github.andremmfaria.AvellRgb1` |
-| Polkit action | `io.github.andremmfaria.AvellRgb.control` |
+| Well-known name | `io.github.andremmfaria.AvellControl` |
+| Object path | `/io/github/andremmfaria/AvellControl` |
+| Interface | `io.github.andremmfaria.AvellControl.Keyboard1` |
+| Polkit action | `io.github.andremmfaria.AvellControl.keyboard` |
 
 ## Conventions
 
 - Colours are strings of six hex digits, `rrggbb`, with an optional leading `#`. The daemon always returns them lower case without `#`.
 - The keyboard has 4 zones. Zone numbers are 1 to 4, left to right.
-- Brightness is 0 to 50. Speed is 0 to 10. Out of range values are rejected with `io.github.andremmfaria.AvellRgb.Error.InvalidArgument`; they are never clamped silently on the bus (the CLI and GUI clamp before sending).
+- Brightness is 0 to 50. Speed is 0 to 10. Out of range values are rejected with `io.github.andremmfaria.AvellControl.Error.InvalidArgument`; they are never clamped silently on the bus (the CLI and GUI clamp before sending).
 - Profile names match `[A-Za-z0-9_.-]{1,64}` and may not start with a dot.
-- Read-only members (properties, `List*`, `GetState`) need no authorisation. Every method that changes state or the device is authorised with polkit action `io.github.andremmfaria.AvellRgb.control`, which is granted without a prompt to the active local session and denied otherwise.
+- Read-only members (properties, `List*`, `GetState`) need no authorisation. Every method that changes state or the device is authorised with polkit action `io.github.andremmfaria.AvellControl.keyboard`, which is granted without a prompt to the active local session and denied otherwise.
 
 ## Interface XML
 
 ```xml
 <node>
-  <interface name="io.github.andremmfaria.AvellRgb1">
+  <interface name="io.github.andremmfaria.AvellControl.Keyboard1">
     <method name="SetZones">
       <arg type="as" name="colors" direction="in"/>
     </method>
@@ -94,7 +94,7 @@ This is the contract between the daemon (`avell-rgbd`) and its clients (`avell-r
 | `StartSoftwareEffect(s name, a{sv} options)` | Starts a daemon driven effect: `cpu-temp`, `battery`, `fade`. Common option `fps` (u, 1 to 20, default 10). Others are per effect and documented in the CLI help. |
 | `StopSoftwareEffect()` | Stops the software effect and returns to the last static state. |
 | `ListEffects()` | Returns the firmware and software effect names. |
-| `SaveProfile(s)` / `LoadProfile(s)` / `DeleteProfile(s)` / `ListProfiles()` | Named snapshots of the whole state (power, brightness, zones, effect, software effect) stored under `/var/lib/avell-keyboard-rgb/profiles`. Saving an existing name overwrites it. Loading applies it at once. |
+| `SaveProfile(s)` / `LoadProfile(s)` / `DeleteProfile(s)` / `ListProfiles()` | Named snapshots of the whole state (power, brightness, zones, effect, software effect) stored under `/var/lib/avell-control/profiles`. Saving an existing name overwrites it. Loading applies it at once. |
 | `GetState()` | Returns the same data as the properties plus `effect` options, `software_options`, `device_path` and `last_error`, as `a{sv}`. |
 
 ## Properties and signals
@@ -105,15 +105,15 @@ All properties are read only. `Mode` is `static`, `off` or a firmware effect nam
 
 | Error name | Meaning |
 |---|---|
-| `io.github.andremmfaria.AvellRgb.Error.InvalidArgument` | Bad colour, zone, range, name or option. |
-| `io.github.andremmfaria.AvellRgb.Error.NotAuthorized` | Polkit denied the caller. |
-| `io.github.andremmfaria.AvellRgb.Error.DeviceUnavailable` | The keyboard was not found or the write failed. The state is still stored and will be applied when the device returns. |
-| `io.github.andremmfaria.AvellRgb.Error.NotFound` | Unknown profile. |
+| `io.github.andremmfaria.AvellControl.Error.InvalidArgument` | Bad colour, zone, range, name or option. |
+| `io.github.andremmfaria.AvellControl.Error.NotAuthorized` | Polkit denied the caller. |
+| `io.github.andremmfaria.AvellControl.Error.DeviceUnavailable` | The keyboard was not found or the write failed. The state is still stored and will be applied when the device returns. |
+| `io.github.andremmfaria.AvellControl.Error.NotFound` | Unknown profile. |
 
 ## Daemon behaviour that clients can rely on
 
 - Writes to the keyboard are serialised; clients never see interleaved frames.
-- State is stored in `/var/lib/avell-keyboard-rgb/state.json` and re-applied when the daemon starts, after resume from suspend (logind `PrepareForSleep(false)`), and retried every 5 seconds while the keyboard is missing or a write failed.
+- State is stored in `/var/lib/avell-control/state.json` and re-applied when the daemon starts, after resume from suspend (logind `PrepareForSleep(false)`), and retried every 5 seconds while the keyboard is missing or a write failed.
 - Software effects never run faster than their `fps`, and identical frames are not re-sent.
 
 ## Related documentation

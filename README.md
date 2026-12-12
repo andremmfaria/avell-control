@@ -1,6 +1,6 @@
-<p align="center"><img src="deploy/io.github.andremmfaria.AvellRgbGui.svg" alt="avell-keyboard-rgb logo: four glowing backlight zones" width="128" height="128"></p>
+<p align="center"><img src="deploy/io.github.andremmfaria.AvellControl.svg" alt="avell-control logo: four glowing backlight zones" width="128" height="128"></p>
 
-<h1 align="center">avell-keyboard-rgb</h1>
+<h1 align="center">avell-control</h1>
 
 A daemon, command line tool and GTK4 GUI for the 4 zone keyboard backlight of the ITE 8291 controller (USB `048d:ce00`, bcdDevice 0.02) found in some Avell and Clevo/Tongfang laptops. The daemon owns the keyboard and exposes a small D-Bus interface; the CLI and the GUI are clients of it.
 
@@ -20,12 +20,12 @@ Status: version 0.1.2, verified on real hardware (one ITE 8291 rev 0.02 laptop k
 ## Quick start
 
 ```text
-sudo apt install ./avell-keyboard-rgb_<version>_all.deb    # from the Releases page
-avell-rgb set ff0000 00ff00 0000ff ffffff                  # four zones, left to right
-avell-rgb-gui
+sudo apt install ./avell-control_<version>_all.deb    # from the Releases page
+avell-ctl set ff0000 00ff00 0000ff ffffff                  # four zones, left to right
+avell-control-gui
 ```
 
-Packages are attached to each [release](https://github.com/andremmfaria/avell-keyboard-rgb/releases). Fedora family systems use the `.rpm` with `sudo dnf install`.
+Packages are attached to each [release](https://github.com/andremmfaria/avell-control/releases). Fedora family systems use the `.rpm` with `sudo dnf install`.
 
 ## Documentation
 

@@ -1,13 +1,13 @@
 # Documentation
 
-This directory holds the documentation of avell-keyboard-rgb, a daemon, command line tool and GTK4 GUI for the 4 zone ITE 8291 keyboard backlight. The project overview is in the [root README](../README.md); the roadmap is in [todo.md](../todo.md).
+This directory holds the documentation of avell-control, a daemon, command line tool and GTK4 GUI for the 4 zone ITE 8291 keyboard backlight. The project overview is in the [root README](../README.md); the roadmap is in [todo.md](../todo.md).
 
 ## Reading order
 
 If you only want to use it, read these in order:
 
 1. [install.md](install.md): install the package or run from source, and what the package sets up on the system.
-2. [usage.md](usage.md): the `avell-rgb` commands, the GUI, effects, profiles and how speed works.
+2. [usage.md](usage.md): the `avell-ctl` commands, the GUI, effects, profiles and how speed works.
 3. [troubleshooting.md](troubleshooting.md): what to check when something does not work.
 
 Before you trust it on your laptop, read these:

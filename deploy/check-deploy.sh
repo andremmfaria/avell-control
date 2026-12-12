@@ -30,42 +30,42 @@ else
 fi
 
 # --- udev ---------------------------------------------------------------------
-rules=$here/99-avell-keyboard-rgb.rules
+rules=$here/99-avell-control.rules
 if grep -Eq 'MODE="[0-7]?[0-7][0-7][2367]"' "$rules"; then
     bad "udev rule is not world-writable"
 else
     ok "udev rule is not world-writable"
 fi
-if grep -q 'MODE="0660"' "$rules" && grep -q 'GROUP="avell-rgb"' "$rules"; then
-    ok "udev rule uses group avell-rgb mode 0660"
+if grep -q 'MODE="0660"' "$rules" && grep -q 'GROUP="avell-control"' "$rules"; then
+    ok "udev rule uses group avell-control mode 0660"
 else
-    bad "udev rule uses group avell-rgb mode 0660"
+    bad "udev rule uses group avell-control mode 0660"
 fi
 if command -v udevadm >/dev/null; then
-    # The avell-rgb group exists only after the package is installed, so verify a copy that
+    # The avell-control group exists only after the package is installed, so verify a copy that
     # names root instead.
     vtmp=$(mktemp -d)
-    sed 's/GROUP="avell-rgb"/GROUP="root"/' "$rules" >"$vtmp/99-avell-keyboard-rgb.rules"
-    run "udevadm verify" udevadm verify "$vtmp/99-avell-keyboard-rgb.rules"
+    sed 's/GROUP="avell-control"/GROUP="root"/' "$rules" >"$vtmp/99-avell-control.rules"
+    run "udevadm verify" udevadm verify "$vtmp/99-avell-control.rules"
     rm -rf "$vtmp"
 else
     echo "skip udevadm verify (not found)"
 fi
 
 # --- systemd ------------------------------------------------------------------
-unit=$here/avell-rgbd.service
+unit=$here/avell-ctld.service
 for key in NoNewPrivileges=yes ProtectSystem=strict ProtectHome=yes PrivateNetwork=yes \
-    'CapabilityBoundingSet=$' DevicePolicy=closed DeviceAllow=char-hidraw User=avell-rgb; do
+    'CapabilityBoundingSet=$' DevicePolicy=closed DeviceAllow=char-hidraw User=avell-control; do
     if grep -Eq "^$key" "$unit"; then ok "unit has $key"; else bad "unit has $key"; fi
 done
 if command -v systemd-analyze >/dev/null; then
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     mkdir -p "$tmp/bin"
-    printf '#!/bin/sh\n' >"$tmp/bin/avell-rgbd"
-    chmod 755 "$tmp/bin/avell-rgbd"
-    sed "s#=/usr/bin/#=$tmp/bin/#" "$unit" >"$tmp/avell-rgbd.service"
-    out=$(systemd-analyze verify --man=no "$tmp/avell-rgbd.service" 2>&1)
+    printf '#!/bin/sh\n' >"$tmp/bin/avell-ctld"
+    chmod 755 "$tmp/bin/avell-ctld"
+    sed "s#=/usr/bin/#=$tmp/bin/#" "$unit" >"$tmp/avell-ctld.service"
+    out=$(systemd-analyze verify --man=no "$tmp/avell-ctld.service" 2>&1)
     status=$?
     # The unit names a user that exists only after the package is installed.
     if [ "$status" -eq 0 ] && ! grep -Eq 'not executable|Failed to|Unknown key|Unknown section' <<<"$out"; then
@@ -81,10 +81,10 @@ fi
 # --- polkit owner annotation ----------------------------------------------------
 # Polkit only lets the action owner check callers of other users, so the policy must name the
 # daemon user, and that name must match the unit and the sysusers file.
-policy=$here/io.github.andremmfaria.AvellRgb.policy
+policy=$here/io.github.andremmfaria.AvellControl.policy
 owner=$(sed -n 's#.*<annotate key="org.freedesktop.policykit.owner">unix-user:\([^<]*\)</annotate>.*#\1#p' "$policy")
 unit_user=$(sed -n 's/^User=//p' "$unit")
-sysusers_user=$(awk '$1 == "u" {print $2; exit}' "$here/avell-keyboard-rgb.sysusers")
+sysusers_user=$(awk '$1 == "u" {print $2; exit}' "$here/avell-control.sysusers")
 if [ -n "$owner" ]; then ok "polkit policy has the owner annotation"; else bad "polkit policy has the owner annotation"; fi
 if [ -n "$owner" ] && [ "$owner" = "$unit_user" ] && [ "$owner" = "$sysusers_user" ]; then
     ok "polkit owner matches User= and the sysusers name ($owner)"
@@ -107,7 +107,7 @@ else
 fi
 
 # --- icons --------------------------------------------------------------------
-icon=io.github.andremmfaria.AvellRgbGui
+icon=io.github.andremmfaria.AvellControl
 if python3 -c 'import sys, xml.dom.minidom as m; m.parse(sys.argv[1])' "$here/$icon.svg" 2>/dev/null; then
     ok "icon svg parses as XML"
 else

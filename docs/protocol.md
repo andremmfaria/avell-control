@@ -1,6 +1,6 @@
 # Device protocol
 
-Status: first hardware test done on 2026-11-24 on a real ITE 8291 rev 0.02 laptop keyboard. Evidence: `rgb-test-20261124-011715.log` (frame log plus the tester's answers). Each assumption below is marked verified or unverified with that date. The facts come from public protocol descriptions and the test; all constants live in one file, `src/avell_keyboard_rgb/protocol.py`, so a value that turns out to be wrong is a one-file fix. The code was written from these facts, not copied from any GPL driver.
+Status: first hardware test done on 2026-11-24 on a real ITE 8291 rev 0.02 laptop keyboard. Evidence: `rgb-test-20261124-011715.log` (frame log plus the tester's answers). Each assumption below is marked verified or unverified with that date. The facts come from public protocol descriptions and the test; all constants live in one file, `src/avell_control/protocol.py`, so a value that turns out to be wrong is a one-file fix. The code was written from these facts, not copied from any GPL driver.
 
 ## Device
 

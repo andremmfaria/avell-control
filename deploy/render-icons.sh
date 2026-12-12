@@ -9,7 +9,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 python=${1:-python3}
-name=io.github.andremmfaria.AvellRgbGui
+name=io.github.andremmfaria.AvellControl
 svg=$here/$name.svg
 for size in 16 32 48 64 128 256 512; do
     out=$here/icons/${size}x${size}

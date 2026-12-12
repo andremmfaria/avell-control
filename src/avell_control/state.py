@@ -13,7 +13,9 @@ from typing import Any
 
 from . import protocol
 
-DEFAULT_STATE_DIR = Path("/var/lib/avell-keyboard-rgb")
+DEFAULT_STATE_DIR = Path("/var/lib/avell-control")
+# Where avell-keyboard-rgb 0.1.x kept its state; copied once by StateStore.migrate_from.
+LEGACY_STATE_DIR = Path("/var/lib/avell-keyboard-rgb")
 PROFILE_NAME_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$")
 DEFAULT_ZONES = ["ffffff"] * protocol.ZONE_COUNT
 DEFAULT_BRIGHTNESS = 25
@@ -198,6 +200,25 @@ class StateStore:
 
     def save(self, state: State) -> None:
         self._write(self.state_file, state.to_dict())
+
+    def migrate_from(self, legacy: Path) -> bool:
+        """Copy state.json and profiles from an older state directory, once.
+
+        Runs only when this store has no state file yet, so a migrated or newer state is never
+        overwritten. Only files that validate are copied. Returns True when the state moved.
+        """
+        if self.state_file.exists() or not (legacy / "state.json").is_file():
+            return False
+        try:
+            self.save(self._read(legacy / "state.json"))
+        except (OSError, ValueError):
+            return False
+        for path in sorted((legacy / "profiles").glob("*.json")):
+            if not PROFILE_NAME_RE.match(path.stem):
+                continue
+            with contextlib.suppress(OSError, ValueError):
+                self.save_profile(path.stem, self._read(path))
+        return True
 
     def _profile_path(self, name: str) -> Path:
         return self.profiles_dir / f"{norm_profile_name(name)}.json"

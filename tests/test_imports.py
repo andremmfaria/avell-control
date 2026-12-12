@@ -17,22 +17,22 @@ _BLOCK_GI = (
 )
 
 GTK_FREE = [
-    "avell_keyboard_rgb",
-    "avell_keyboard_rgb.protocol",
-    "avell_keyboard_rgb.state",
-    "avell_keyboard_rgb.effects",
-    "avell_keyboard_rgb.hidraw",
-    "avell_keyboard_rgb.controller",
-    "avell_keyboard_rgb.cli",
-    "avell_keyboard_rgb.dbus_api",
+    "avell_control",
+    "avell_control.protocol",
+    "avell_control.state",
+    "avell_control.effects",
+    "avell_control.hidraw",
+    "avell_control.controller",
+    "avell_control.cli",
+    "avell_control.dbus_api",
 ]
 
 NEEDS_GI = [
-    "avell_keyboard_rgb.dbus_client",
-    "avell_keyboard_rgb.dbus_service",
-    "avell_keyboard_rgb.daemon",
-    "avell_keyboard_rgb.gui.app",
-    "avell_keyboard_rgb.gui.window",
+    "avell_control.dbus_client",
+    "avell_control.dbus_service",
+    "avell_control.daemon",
+    "avell_control.gui.app",
+    "avell_control.gui.window",
 ]
 
 
@@ -63,7 +63,7 @@ def test_gi_modules_fail_cleanly_without_gi(module: str) -> None:
 def test_cli_main_does_not_import_gi_for_parsing() -> None:
     code = (
         "import sys; sys.modules['gi'] = None; "
-        "from avell_keyboard_rgb import cli; cli.build_parser().parse_args(['status'])"
+        "from avell_control import cli; cli.build_parser().parse_args(['status'])"
     )
     result = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, timeout=60, check=False

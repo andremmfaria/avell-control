@@ -1,4 +1,4 @@
-"""avell-rgbd: system D-Bus daemon that owns the keyboard."""
+"""avell-ctld: system D-Bus daemon that owns the keyboard."""
 
 from __future__ import annotations
 
@@ -23,14 +23,14 @@ except (ValueError, ImportError):
 from . import __version__, dbus_api  # noqa: E402
 from .controller import Controller  # noqa: E402
 from .dbus_service import AllowAllAuthorizer, GLibScheduler, PolkitAuthorizer, Service  # noqa: E402
-from .state import DEFAULT_STATE_DIR, StateStore  # noqa: E402
+from .state import DEFAULT_STATE_DIR, LEGACY_STATE_DIR, StateStore  # noqa: E402
 
-log = logging.getLogger("avell-rgbd")
+log = logging.getLogger("avell-ctld")
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="avell-rgbd",
+        prog="avell-ctld",
         description="D-Bus daemon for the 4 zone ITE 8291 (048d:ce00 rev 0.02) keyboard backlight.",
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -62,8 +62,11 @@ def main(argv: list[str] | None = None) -> int:
         log.error("--no-polkit is only allowed with --bus session")
         return 2
 
+    store = StateStore(args.state_dir)
+    if args.state_dir == DEFAULT_STATE_DIR and store.migrate_from(LEGACY_STATE_DIR):
+        log.info("copied the keyboard state and profiles from %s", LEGACY_STATE_DIR)
     scheduler = GLibScheduler()
-    controller = Controller(StateStore(args.state_dir), scheduler)
+    controller = Controller(store, scheduler)
     service = Service(
         controller, AllowAllAuthorizer() if args.no_polkit else PolkitAuthorizer(), scheduler
     )

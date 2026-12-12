@@ -36,7 +36,7 @@ def _translate(exc: GLib.Error) -> ClientError:
         Gio.dbus_error_quark(), Gio.DBusError.NAME_HAS_NO_OWNER
     ):
         return ClientError(
-            "DaemonNotRunning", "avell-rgbd is not running (is the service started?)"
+            "DaemonNotRunning", "avell-ctld is not running (is the service started?)"
         )
     return ClientError("Failed", text)
 

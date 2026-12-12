@@ -56,7 +56,7 @@ def hex_to_rgba(text: str) -> Gdk.RGBA:
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application, client: Backend) -> None:
         super().__init__(
-            application=app, title="Avell Keyboard RGB", default_width=560, default_height=820
+            application=app, title="Avell Control", default_width=560, default_height=820
         )
         self._client = client
         self._updating = False
@@ -88,7 +88,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._toasts = Adw.ToastOverlay()
         view = Adw.ToolbarView()
         view.add_top_bar(Adw.HeaderBar())
-        self._banner = Adw.Banner(title="The avell-rgbd daemon is not running", revealed=False)
+        self._banner = Adw.Banner(title="The avell-ctld daemon is not running", revealed=False)
         view.add_top_bar(self._banner)
 
         page = Gtk.Box(

@@ -70,7 +70,7 @@ class PolkitAuthorizer:
                 if "trusted callers" in exc.message:
                     log.error(
                         "polkit only lets the action owner check other users' callers: "
-                        "the action in io.github.andremmfaria.AvellRgb.policy needs the "
+                        "the action in io.github.andremmfaria.AvellControl.policy needs the "
                         "org.freedesktop.policykit.owner annotation naming the daemon user"
                     )
                 callback(False)

@@ -8,11 +8,11 @@ from pathlib import Path
 
 DEPLOY = Path(__file__).resolve().parent.parent / "deploy"
 OWNER_KEY = "org.freedesktop.policykit.owner"
-ACTION_ID = "io.github.andremmfaria.AvellRgb.control"
+ACTION_ID = "io.github.andremmfaria.AvellControl.keyboard"
 
 
 def policy_owner() -> str | None:
-    root = ET.parse(DEPLOY / "io.github.andremmfaria.AvellRgb.policy").getroot()
+    root = ET.parse(DEPLOY / "io.github.andremmfaria.AvellControl.policy").getroot()
     for action in root.findall("action"):
         if action.get("id") != ACTION_ID:
             continue
@@ -23,13 +23,13 @@ def policy_owner() -> str | None:
 
 
 def unit_user() -> str:
-    match = re.search(r"^User=(\S+)$", (DEPLOY / "avell-rgbd.service").read_text(), re.M)
+    match = re.search(r"^User=(\S+)$", (DEPLOY / "avell-ctld.service").read_text(), re.M)
     assert match is not None
     return match.group(1)
 
 
 def sysusers_name() -> str:
-    for line in (DEPLOY / "avell-keyboard-rgb.sysusers").read_text().splitlines():
+    for line in (DEPLOY / "avell-control.sysusers").read_text().splitlines():
         fields = line.split()
         if len(fields) >= 2 and fields[0] == "u":
             return fields[1]

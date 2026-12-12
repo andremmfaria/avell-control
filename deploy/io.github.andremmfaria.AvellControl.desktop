@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Avell Control
+GenericName=Laptop control
+Comment=Keyboard backlight, fans and battery charge limit
+Exec=avell-control-gui
+Icon=io.github.andremmfaria.AvellControl
+Terminal=false
+Categories=Settings;HardwareSettings;GTK;
+Keywords=keyboard;backlight;rgb;led;avell;fan;cooling;battery;
+StartupNotify=true

@@ -18,7 +18,7 @@ Gtk.init_check()
 if Gdk.Display.get_default() is None:
     pytest.skip("no display (run under xvfb-run)", allow_module_level=True)
 
-from avell_keyboard_rgb.gui.window import MainWindow  # noqa: E402
+from avell_control.gui.window import MainWindow  # noqa: E402
 
 
 class FakeBackend:
@@ -60,7 +60,7 @@ def pump(ms: int = 400) -> None:
 @pytest.fixture
 def win() -> tuple[MainWindow, FakeBackend]:
     backend = FakeBackend()
-    app = Adw.Application(application_id="io.github.andremmfaria.AvellRgbGuiTest")
+    app = Adw.Application(application_id="io.github.andremmfaria.AvellControlTest")
     return MainWindow(app, backend), backend
 
 
