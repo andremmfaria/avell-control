@@ -7,10 +7,10 @@ Open items for the keyboard (first hardware test on 2026-11-24, see [docs/protoc
 - [x] Enroll the DKMS signing key on branco, install `avell-control-dkms`, and check that `qc71_laptop` loads and which features it reports (2026-12-12: `super-key-lock fan-boost`).
 - [x] Run the fan and battery test plan in [docs/hardware.md](docs/hardware.md); the model is in `VERIFIED_FAN_MODELS` and the results are recorded (2026-12-12).
 - [x] Find out whether the charge limit appears on this BIOS (N.1.02): the module does not offer it (no DMI match).
-- [ ] Find out whether this EC (Tongfang GK5CP, BIOS N.1.02) implements the charge register `0x07B9`: read it without writing first, for example through a read-only addition to the module, since lockdown blocks the module's debugfs.
+- [x] Find out whether this EC (Tongfang GK5CP, BIOS N.1.02) implements the charge register `0x07B9`: a read-only dump (the fork's `ec-readonly-dump` branch, module parameter `ecdump`) shows `0x07B9` = 0 and the capability byte `0x078E` = 0, so this EC reports no charge limit support. The vendor's Gaming Center has no charge limit for it either.
 - [ ] Check whether manual control stops the EC from switching the keyboard backlight level and performance mode on Fn keys, as upstream notes, and whether that matters while in a manual mode.
-- [ ] Send support for the A62 / G1555 MUV to qc71_laptop upstream once tested (the build fix is already pull request 24).
-- [ ] Propose a WMI based EC access path for the mainline `uniwill-laptop` driver, so laptops without the `INOU0000` ACPI device can use it (an RFC to the platform-driver-x86 list first).
+- [ ] Follow up on qc71_laptop upstream: issue 25 introduces both pull requests, 24 (build warning fix) and 26 (A62 DMI entry).
+- [ ] Follow up on Wer-Wolf/uniwill-laptop issue 23 (EC access through WMI method `WMBC` for laptops without `INOU0000`); a patch needs kernel 7.2 to test.
 - [ ] Compile `kmod/` in CI against the distribution kernel headers.
 - [ ] A curve editor in the app (today custom curves are set with `avell-ctl fan curve`).
 
