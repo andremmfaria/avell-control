@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from gi.repository import Adw, Gdk, GLib, Gtk
+import gi
 
-from .. import protocol
-from ..dbus_client import Client
-from .common import Host, Page, add_css_provider, load_css
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
+
+from .. import protocol  # noqa: E402
+from ..dbus_client import Client  # noqa: E402
+from .common import Host, Page, add_css_provider, load_css  # noqa: E402
 
 EFFECT_LABELS = ["Static colours", *[n.capitalize() for n in protocol.FIRMWARE_EFFECTS]]
 EFFECT_NAMES = ["static", *protocol.FIRMWARE_EFFECTS]

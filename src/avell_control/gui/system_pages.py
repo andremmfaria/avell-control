@@ -4,16 +4,20 @@ from __future__ import annotations
 
 from typing import Any
 
-from gi.repository import Adw, Gtk
+import gi
 
-from .. import cooling, dbus_api
-from ..dbus_client import Client
-from .common import Host, Page, known, set_temp_class, suffix_label
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gtk  # noqa: E402
+
+from .. import cooling, dbus_api  # noqa: E402
+from ..dbus_client import Client  # noqa: E402
+from .common import Host, Page, known, set_temp_class, suffix_label  # noqa: E402
 
 SENSOR_LABELS = {"cpu": "CPU", "fan1_temp": "Fan 1 sensor", "fan2_temp": "Fan 2 sensor"}
 NO_DRIVER = (
-    "The qc71_laptop kernel module is not loaded. Install avell-control-dkms; under Secure Boot "
-    "its signing key has to be enrolled once (see docs/install.md)."
+    "The qc71_laptop kernel module is not loaded. Install avell-control-dkms; with Secure Boot "
+    "on, also run sudo avell-control-enroll-key once and reboot."
 )
 NO_FAN_CONTROL = "The driver reports fan speeds but does not offer fan control on this machine."
 UNVERIFIED = (

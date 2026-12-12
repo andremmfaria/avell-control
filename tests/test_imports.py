@@ -25,6 +25,7 @@ GTK_FREE = [
     "avell_control.controller",
     "avell_control.cli",
     "avell_control.dbus_api",
+    "avell_control.cooling",
 ]
 
 NEEDS_GI = [
@@ -33,6 +34,9 @@ NEEDS_GI = [
     "avell_control.daemon",
     "avell_control.gui.app",
     "avell_control.gui.window",
+    "avell_control.gui.common",
+    "avell_control.gui.keyboard_page",
+    "avell_control.gui.system_pages",
 ]
 
 
