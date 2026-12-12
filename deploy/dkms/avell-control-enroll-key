@@ -8,7 +8,7 @@
 #
 # What it runs (as root):
 #   mokutil --sb-state                   is Secure Boot on?
-#   dkms generate_mok                    create the DKMS key if there is none yet
+#   dkms generate_mok                    find the DKMS key (and create it if there is none yet)
 #   mokutil --test-key <certificate>     is the key already enrolled?
 #   mokutil --import <certificate>       queue it for enrollment (asks for a one-time password)
 # usage: sudo avell-control-enroll-key
@@ -30,19 +30,17 @@ if ! mokutil --sb-state 2>/dev/null | grep -q 'SecureBoot enabled'; then
     exit 0
 fi
 
-# DKMS reads the certificate path from its framework configuration; follow any override.
-cert=/var/lib/dkms/mok.pub
-for conf in /etc/dkms/framework.conf /etc/dkms/framework.conf.d/*.conf; do
-    [ -f "$conf" ] || continue
-    value=$(sed -n 's/^[[:space:]]*mok_certificate=["]*\([^"]*\)["]*[[:space:]]*$/\1/p' "$conf" | tail -n 1)
-    [ -n "$value" ] && cert=$value
-done
-
-if [ ! -f "$cert" ]; then
-    say "Creating the DKMS signing key..."
-    dkms generate_mok
-    [ -f "$cert" ] || die "dkms generate_mok did not create $cert"
-    say "New key: rebuilding the module so it is signed with it..."
+# Ask DKMS which certificate it signs with: the path depends on the distribution and on
+# /etc/dkms/framework.conf (Ubuntu uses /var/lib/shim-signed/mok/MOK.der, others
+# /var/lib/dkms/mok.pub). generate_mok creates the key only when it is missing.
+# The output also goes to the terminal: on Ubuntu, a missing key is created by
+# update-secureboot-policy, which can ask questions of its own.
+out=$(dkms generate_mok 2>&1 | tee /dev/stderr) || die "dkms generate_mok failed"
+cert=$(printf '%s\n' "$out" | sed -n 's/^Public certificate (MOK): //p' | tail -n 1)
+[ -n "$cert" ] || die "dkms generate_mok did not name its certificate: $out"
+[ -f "$cert" ] || die "dkms generate_mok did not create $cert"
+if printf '%s\n' "$out" | grep -qi 'generat'; then
+    say "Created a new DKMS signing key: rebuilding the module so it is signed with it..."
     dkms autoinstall || say "Rebuild failed; after the reboot run: sudo dkms autoinstall"
 fi
 

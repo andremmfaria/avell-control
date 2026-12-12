@@ -30,9 +30,11 @@ done
 # --- 1. Secure Boot key -----------------------------------------------------------------------
 if [ "$skip_key" -eq 0 ] && command -v mokutil >/dev/null 2>&1 \
     && grep -q 'SecureBoot enabled' <<<"$(mokutil --sb-state 2>/dev/null)"; then
-    cert=/var/lib/dkms/mok.pub
+    # DKMS names the certificate it signs with (Ubuntu: /var/lib/shim-signed/mok/MOK.der,
+    # elsewhere /var/lib/dkms/mok.pub); generate_mok creates the key only if it is missing.
     state=missing
-    if sudo test -f "$cert"; then
+    cert=$(sudo dkms generate_mok 2>/dev/null | sed -n 's/^Public certificate (MOK): //p' | tail -n 1 || true)
+    if [ -n "$cert" ] && sudo test -f "$cert"; then
         state=$(sudo mokutil --test-key "$cert" 2>&1 || true)
     fi
     case $state in

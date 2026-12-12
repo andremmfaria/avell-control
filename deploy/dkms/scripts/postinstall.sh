@@ -23,9 +23,11 @@ if dkms status -m "$name" 2>/dev/null | grep -v "/$version" | grep -q "$name"; t
     echo "avell-control-dkms: remove it with 'dkms remove $name/<version> --all' so only one is built." >&2
 fi
 # Secure Boot only loads modules signed with an enrolled key. DKMS signs with its own key
-# (/var/lib/dkms/mok.pub), which has to be enrolled once with mokutil and a reboot.
+# (Ubuntu: /var/lib/shim-signed/mok/MOK.der, elsewhere /var/lib/dkms/mok.pub), which has to be
+# enrolled once with mokutil and a reboot. The build above already created it if it was missing.
 if command -v mokutil >/dev/null 2>&1 && mokutil --sb-state 2>/dev/null | grep -q enabled; then
-    if [ -f /var/lib/dkms/mok.pub ] && mokutil --test-key /var/lib/dkms/mok.pub 2>/dev/null | grep -q 'not enrolled'; then
+    cert=$(dkms generate_mok </dev/null 2>/dev/null | sed -n 's/^Public certificate (MOK): //p' | tail -n 1)
+    if [ -n "$cert" ] && [ -f "$cert" ] && mokutil --test-key "$cert" 2>/dev/null | grep -q 'not enrolled'; then
         echo "avell-control-dkms: Secure Boot is on and the DKMS signing key is not enrolled yet." >&2
         echo "avell-control-dkms: run 'sudo avell-control-enroll-key' in a terminal, then reboot and choose Enroll MOK." >&2
     fi

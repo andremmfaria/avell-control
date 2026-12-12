@@ -111,7 +111,7 @@ Installing the files by hand, without packages, is not documented or tested. The
 
 Remove the packages with `sudo apt remove avell-control avell-control-dkms` or the `dnf` equivalent. Removing `avell-control-dkms` first hands the fans back to the firmware, then removes the module from DKMS. The pre-removal script of `avell-control` stops the daemon, and its post-removal script reloads udev and systemd.
 
-Removal keeps the saved state, profiles and fan settings in `/var/lib/avell-control` and keeps the `avell-control` user. These are not deleted on purge either, because the maintainer scripts never delete them. To remove them by hand, delete that directory and run `sudo userdel avell-control`. The enrolled DKMS key stays in the firmware; `sudo mokutil --delete /var/lib/dkms/mok.pub` and a reboot remove it.
+Removal keeps the saved state, profiles and fan settings in `/var/lib/avell-control` and keeps the `avell-control` user. These are not deleted on purge either, because the maintainer scripts never delete them. To remove them by hand, delete that directory and run `sudo userdel avell-control`. The enrolled DKMS key stays in the firmware; `sudo mokutil --delete /var/lib/shim-signed/mok/MOK.der` (Ubuntu) or `sudo mokutil --delete /var/lib/dkms/mok.pub` (other distributions) and a reboot remove it.
 
 ## Related documentation
 
