@@ -87,7 +87,7 @@ Tested on 2026-12-12 on the A62 / G1555 MUV (BIOS N.1.02, kernel 7.0.0-48, `qc71
 
 | Step | Result |
 |---|---|
-| 1. Module loads | Passed for fans: features `super-key-lock fan-boost`. No `charge-limit`: the module finds no DMI match for this model, and its BIOS check needs version 1.14 or later, so the battery submodule returns ENODEV. |
+| 1. Module loads | Passed for fans: features `super-key-lock fan-boost`. No `charge-limit`: the module finds no DMI match for this model, so the battery submodule returns ENODEV. (Its BIOS 1.14 check is for the QC71 BIOS line, not this Tongfang N.1.02 BIOS.) |
 | 2. Readings | Passed. Idle at about 2220 and 2265 rpm; `fan1_temp` 52 °C against a CPU package of 50 °C and an ACPI zone of 52 °C. |
 | 3. Fixed 60 % | Passed. Both fans went from about 2240 rpm to about 3820 and 3900 rpm within 2 seconds and held steady; `pwm1_enable` 1, `manual_control` 1. |
 | 4. Extremes | Passed. 25 %: about 1880 and 1920 rpm, never stopping. 100 %: about 5500 and 5620 rpm. |

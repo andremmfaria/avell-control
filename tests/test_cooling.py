@@ -237,6 +237,7 @@ def test_short_spike_does_not_move_the_fans(crig: CoolingRig, full: FakeSysfs) -
     full.set_temps(cpu=50, fan1=40, fan2=40)
     crig.scheduler.advance(RISE)
     steady = crig.controller.target_percent
+    assert steady is not None
     full.set_temps(cpu=85, fan1=40, fan2=40)
     crig.scheduler.advance(cooling.TICK_SECONDS)
     full.set_temps(cpu=50, fan1=40, fan2=40)

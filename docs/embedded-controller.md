@@ -51,7 +51,7 @@ The fan path is verified on the A62 / G1555 MUV (hardware test on 2026-12-12, re
 
 - Writing the duty registers `0x1804` and `0x1809`, which the mainline driver calls "unstable on some models" and exposes read only, worked reliably from 25 % to 100 % on this model. Under firmware control the EC does not keep them current, so they are not reported then.
 - Manual fan modes need no explicit consent on this model. On other models they are refused unless the caller allows them (the GUI switch "Allow manual fan control", `avell-ctl fan ... --allow-unverified`, or the D-Bus option `allow_unverified`).
-- The charge limit does not appear on this model: BIOS N.1.02 is older than the 1.14 the module's feature check requires, and the model is not in its DMI table. Writing the register without the check is not tried, because nothing shows this firmware implements it.
+- The module does not offer the charge limit on this model, because the model is not in its DMI table. Its BIOS version check (1.14 or later) is written for the Intel QC71 BIOS line; this laptop is a Tongfang GK5CP board with BIOS N.1.02, a different numbering, so the check says nothing about it. Whether this EC implements the charge register (`0x07B9`) is unknown, and writing it is not tried until something shows that it does.
 - With manual control on, upstream notes that the EC stops switching performance modes and the keyboard backlight level on its own. avell-control turns manual control off whenever the fans are back in automatic mode.
 
 The safety rules that hold either way are in [safety.md](safety.md). The steps of the hardware test are in [hardware.md](hardware.md).
