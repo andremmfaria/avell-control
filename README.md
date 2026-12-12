@@ -1,42 +1,47 @@
-<p align="center"><img src="deploy/io.github.andremmfaria.AvellControl.svg" alt="avell-control logo: four glowing backlight zones" width="128" height="128"></p>
+<p align="center"><img src="deploy/io.github.andremmfaria.AvellControl.svg" alt="avell-control logo: an open laptop with a temperature gauge on the screen and four lit keyboard zones" width="128" height="128"></p>
 
 <h1 align="center">avell-control</h1>
 
-A daemon, command line tool and GTK4 GUI for the 4 zone keyboard backlight of the ITE 8291 controller (USB `048d:ce00`, bcdDevice 0.02) found in some Avell and Clevo/Tongfang laptops. The daemon owns the keyboard and exposes a small D-Bus interface; the CLI and the GUI are clients of it.
+A small control centre for the Avell A62 / G1555 MUV laptop on Linux: the 4 zone keyboard backlight, the fans and the battery charge limit. A daemon owns the hardware and exposes a D-Bus interface; a command line tool and a GTK4 app are its clients.
 
-This is an independent, unofficial project, not affiliated with or endorsed by Avell, ITE or Clevo. Product names are used only to identify the hardware this software works with.
+It started as a keyboard backlight tool (formerly avell-keyboard-rgb) and grew to cover the rest of the laptop. The keyboard part works with the ITE 8291 controller (USB `048d:ce00`, bcdDevice 0.02) on other laptops too. Fans and battery need the `qc71_laptop` kernel module for Uniwill based laptops, shipped here as a DKMS package.
 
-Status: version 0.1.2, verified on real hardware (one ITE 8291 rev 0.02 laptop keyboard, 2026-11-24). Some items are not tested yet; see [docs/hardware.md](docs/hardware.md).
+This is an independent, unofficial project, not affiliated with or endorsed by Avell, Uniwill, ITE or Clevo. Product names are used only to identify the hardware this software works with.
+
+Status: version 0.2.0. The keyboard backlight is verified on real hardware (2026-11-24). Fan and battery control are built and tested against a simulated sysfs tree, but not yet on the laptop, so manual fan modes are off until you allow them. See [docs/hardware.md](docs/hardware.md).
 
 ## Features
 
-- Four independent zone colours, brightness 0 to 50, on and off.
-- Firmware effects: breathing, wave, rainbow, flashing, gradient, with speed, direction and a palette of up to 7 colours.
-- Software effects run by the daemon: `cpu-temp`, `battery` and `fade`.
-- Named profiles, and a "flash this zone" button to see which zone is which.
-- The daemon re-applies the stored state at start and after resume from suspend, and retries while the keyboard is missing.
-- Never writes to the keyboard firmware.
+- **Keyboard:** four zone colours, brightness 0 to 50, firmware effects (breathing, wave, rainbow, flashing, gradient), software effects run by the daemon (`cpu-temp`, `battery`, `fade`), named profiles.
+- **Fans:** speeds and temperatures, automatic (firmware) mode, a fixed speed, three preset curves or your own curve. Never below 25 %, full speed at a temperature you choose (90 °C by default), and back to firmware control on any error, on suspend and when the daemon stops.
+- **Battery:** stop charging at a limit from 50 to 100 %, re-applied at every start.
+- **App:** a sidebar with Overview, Keyboard, Fans and Battery pages.
+- The daemon runs as an unprivileged user and never writes keyboard or EC firmware.
 
 ## Quick start
 
 ```text
-sudo apt install ./avell-control_<version>_all.deb    # from the Releases page
-avell-ctl set ff0000 00ff00 0000ff ffffff                  # four zones, left to right
+sudo apt install ./avell-control_<version>_all.deb ./avell-control-dkms_<version>_all.deb
+sudo avell-control-enroll-key       # only with Secure Boot on; then reboot and choose Enroll MOK
+avell-ctl status
+avell-ctl fan status
+avell-ctl battery limit 80
 avell-control-gui
 ```
 
-Packages are attached to each [release](https://github.com/andremmfaria/avell-control/releases). Fedora family systems use the `.rpm` with `sudo dnf install`.
+Packages are attached to each [release](https://github.com/andremmfaria/avell-control/releases). Fedora family systems use the `.rpm` files with `sudo dnf install`. `avell-control-dkms` is optional: without it, the keyboard works and the fan and battery pages say the driver is missing.
 
 ## Documentation
 
 - [docs/README.md](docs/README.md): documentation index and reading order.
-- [docs/install.md](docs/install.md): packages, installing from source, requirements, uninstalling.
-- [docs/usage.md](docs/usage.md): CLI reference, GUI, effects, profiles, speed and zones.
-- [docs/hardware.md](docs/hardware.md): supported hardware, limits, and the hardware test results.
-- [docs/safety.md](docs/safety.md): what the daemon sends, value clamping, permissions model.
+- [docs/install.md](docs/install.md): packages, the kernel module and Secure Boot, requirements, uninstalling.
+- [docs/usage.md](docs/usage.md): CLI reference and the app: keyboard, fans, battery.
+- [docs/hardware.md](docs/hardware.md): supported hardware, limits, and the hardware test results and plan.
+- [docs/safety.md](docs/safety.md): what the daemon sends, the fan safety rules, the permissions model.
 - [docs/troubleshooting.md](docs/troubleshooting.md): common problems and what to check.
 - [docs/development.md](docs/development.md): repository layout, tests, packaging, CI and releases.
-- [docs/protocol.md](docs/protocol.md): the USB protocol, with verified and unverified assumptions.
+- [docs/protocol.md](docs/protocol.md): the keyboard's USB protocol, with verified and unverified assumptions.
+- [docs/embedded-controller.md](docs/embedded-controller.md): the EC, the kernel module and its sysfs files.
 - [docs/dbus-interface.md](docs/dbus-interface.md): the D-Bus contract between daemon and clients.
 - [todo.md](todo.md): open items and roadmap.
-- [LICENSE](LICENSE): MIT.
+- [LICENSE](LICENSE): MIT. The kernel module in `kmod/` is GPL-2.0, see [kmod/LICENSE](kmod/LICENSE).

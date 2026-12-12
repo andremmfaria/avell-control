@@ -34,7 +34,7 @@ doc_dir=usr/share/doc/avell-control
 need "deb ships the README" "$contents" "^-rw-r--r-- .* \\./$doc_dir/README\\.md\$"
 need "deb ships the licence as copyright" "$contents" "\\./$doc_dir/copyright\$"
 need "deb ships todo.md" "$contents" "\\./$doc_dir/todo\\.md\$"
-for doc in README install usage hardware safety troubleshooting development protocol dbus-interface; do
+for doc in README install usage hardware safety troubleshooting development protocol embedded-controller dbus-interface; do
     need "deb ships docs/$doc.md" "$contents" "^-rw-r--r-- .* \\./$doc_dir/docs/$doc\\.md\$"
 done
 need "deb is arch all" "$(dpkg-deb -f "$deb" Architecture)" '^all$'
@@ -81,7 +81,7 @@ need "rpm icon svg" "$rpm_files" '/usr/share/icons/hicolor/scalable/apps/io\.git
 for size in 16 32 48 64 128 256 512; do
     need "rpm icon ${size}x${size}" "$rpm_files" "/usr/share/icons/hicolor/${size}x${size}/apps/io\\.github\\.andremmfaria\\.AvellControl\\.png\$"
 done
-for doc in README install usage hardware safety troubleshooting development protocol dbus-interface; do
+for doc in README install usage hardware safety troubleshooting development protocol embedded-controller dbus-interface; do
     need "rpm ships docs/$doc.md" "$rpm_files" "^-rw-r--r-- .* /$doc_dir/docs/$doc\\.md\$"
 done
 need "rpm is noarch" "$(rpm -qp --queryformat '%{ARCH}' "$rpm")" '^noarch$'

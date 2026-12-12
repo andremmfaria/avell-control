@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Start with `avell-ctl status` and `journalctl -u avell-ctld`. The daemon log is the main source of information. Status works without authorisation, so it also shows whether the daemon and the keyboard are reachable at all.
+Start with `avell-ctl status`, `avell-ctl fan status`, `avell-ctl battery status` and `journalctl -u avell-ctld`. The daemon log is the main source of information. The status commands work without authorisation, so they also show whether the daemon, the keyboard and the kernel module are reachable at all.
 
 ## Every change says "not authorized"
 
@@ -8,11 +8,11 @@ If every command that changes the keyboard says "not authorized" while `avell-ct
 
 The message "Only trusted callers (e.g. uid 0 or an action owner) can use CheckAuthorization() for subjects belonging to other identities" means the installed polkit policy lacks the `org.freedesktop.policykit.owner` annotation naming the daemon user `avell-control`. Version 0.1.1 and newer ship it; upgrade the package. The annotation is in `/usr/share/polkit-1/actions/io.github.andremmfaria.AvellControl.policy`. Why it is needed is explained in [safety.md](safety.md).
 
-Without that error, the caller is probably not in an active local session, which the polkit action denies by default (it allows only an active local session).
+Without that error, the caller is probably not in an active local session, which the polkit actions deny by default. Fan and charge limit changes also need an administrator password; a cancelled password prompt shows up as "not authorized" too.
 
 ## The daemon is not running
 
-The daemon starts when the keyboard appears (udev) or when a client calls it (D-Bus activation); it is not enabled at boot. Check it with `systemctl status avell-ctld`. The GUI shows a banner "The avell-ctld daemon is not running" when it cannot reach the daemon. The CLI prints a D-Bus error. The post-install script of the package reloads D-Bus and udev and re-triggers hidraw devices; see [install.md](install.md).
+The daemon starts when the keyboard or the qc71_laptop module appears (udev) or when a client calls it (D-Bus activation); it is not enabled at boot. Check it with `systemctl status avell-ctld`. The GUI shows a banner "The avell-ctld daemon is not running" when it cannot reach the daemon. The CLI prints a D-Bus error. The post-install script of the package reloads D-Bus and udev and re-triggers hidraw devices; see [install.md](install.md).
 
 ## The keyboard is not found
 
@@ -25,9 +25,40 @@ Things to check:
 - That the udev rule is installed and the hidraw node belongs to the group `avell-control` with mode 0660: `ls -l /dev/hidraw*`. The package re-triggers udev when installed; replug or reboot if the node was created before.
 - The daemon log, which names the hidraw path it could not open.
 
+## Fans: "driver not loaded"
+
+`avell-ctl fan status` says the driver is not loaded when the `qc71_laptop` module is missing. Check in this order:
+
+- `dkms status qc71_laptop`: it should say `installed` for the running kernel. If not, install the headers for `uname -r` and run `sudo dkms autoinstall`.
+- `sudo modprobe qc71_laptop`. "Key was rejected by service" means Secure Boot refuses the module because the DKMS key is not enrolled: run `sudo avell-control-enroll-key` and reboot (see [install.md](install.md)).
+- `sudo dmesg | grep -i qc71`: "WMI GUID not found" means the laptop does not have the Uniwill WMI interface, and the module cannot work on it.
+- `lsmod | grep uniwill`: the mainline `uniwill_laptop` module must not be loaded; the DKMS package blacklists it, but one loaded by hand stays until `sudo modprobe -r uniwill_laptop` or a reboot.
+
+The daemon looks for the module again every 10 seconds while a fan mode or charge limit is waiting, so it picks it up once it loads.
+
+## Fans: "not offered by the driver"
+
+The module loaded, but did not create the fan control files, because the EC did not report fan boost support. `sudo dmesg | grep -i 'supported features'` shows what it found. Fan speeds and temperatures are still shown. See [embedded-controller.md](embedded-controller.md).
+
+## Fans: "not verified on this model"
+
+Manual fan control is refused until you allow it, because it has not been tested on the laptop yet. Use `--allow-unverified` once, or the switch on the Fans page. See [safety.md](safety.md) for what protects the fans meanwhile.
+
+## Fans: permission denied on pwm or manual_control
+
+The daemon cannot write the fan files when `sysfs-helper access` has not run since the module loaded, for example after loading it by hand. `sudo systemctl restart avell-ctld` runs it again. Check with `ls -l /sys/devices/platform/qc71_laptop/manual_control`: the group should be `avell-control` with mode `rw-rw-r--`.
+
+## Fans went back to automatic
+
+The daemon hands the fans to the firmware whenever something looks wrong. `avell-ctl fan status` shows why on its `last error` line: no temperature reading, a refused write, or the EC not switching to manual. The daemon retries every 10 seconds, so a passing problem fixes itself. If the error stays, include it and `journalctl -u avell-ctld` in a report.
+
+## The charge limit is not offered
+
+The module only creates `charge_control_end_threshold` when the firmware passes its BIOS feature check (see [embedded-controller.md](embedded-controller.md)). `ls /sys/class/power_supply/BAT*/` shows whether it exists. If it does but the limit does not hold, the firmware may override it; report it with `avell-ctl battery status`.
+
 ## After suspend
 
-The daemon re-applies the stored state after resume (logind `PrepareForSleep`), and retries while a write fails. This path has not been tested on real hardware yet (see [hardware.md](hardware.md)). If the keyboard stays dark after resume, run `avell-ctl on`, and include `journalctl -k | grep 048d` and `journalctl -u avell-ctld` when reporting it, because a USB re-enumeration is decided from that evidence (see [todo.md](../todo.md)).
+The daemon re-applies the stored state after resume (logind `PrepareForSleep`), and retries while a write fails. Fans run under firmware control while suspended and go back to their mode about a second after resume. These paths have not been tested on real hardware yet (see [hardware.md](hardware.md)). If the keyboard stays dark after resume, run `avell-ctl on`, and include `journalctl -k | grep 048d` and `journalctl -u avell-ctld` when reporting it, because a USB re-enumeration is decided from that evidence (see [todo.md](../todo.md)).
 
 ## Speed 9 and 10 look the same
 
@@ -39,11 +70,12 @@ Rainbow showed only red, orange, yellow and green on four regions in the hardwar
 
 ## Reporting a problem
 
-Include the output of `avell-ctl status`, `avell-ctl --version`, the `bcdDevice` value, and the relevant lines of `journalctl -u avell-ctld`. To test the installed package step by step, see the hardware test in [development.md](development.md).
+Include the output of `avell-ctl status`, `avell-ctl fan status`, `avell-ctl battery status`, `avell-ctl --version`, the `bcdDevice` value, `sudo dmesg | grep -i qc71`, and the relevant lines of `journalctl -u avell-ctld`. To test the installed package step by step, see the hardware test in [development.md](development.md).
 
 ## Related documentation
 
-- [install.md](install.md): what the package installs and how the daemon starts.
+- [install.md](install.md): what the package installs, how the daemon starts, and Secure Boot.
+- [embedded-controller.md](embedded-controller.md): which module features fans and battery depend on.
 - [safety.md](safety.md): the permissions model behind "not authorized".
 - [hardware.md](hardware.md): supported revision and known limits.
 - [usage.md](usage.md): speed semantics and commands.

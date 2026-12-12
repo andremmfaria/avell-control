@@ -10,16 +10,20 @@ The open items and roadmap are in [todo.md](../todo.md). Install and runtime det
 | `src/avell_control/hidraw.py` | Device discovery and the `HIDIOCSFEATURE` ioctl |
 | `src/avell_control/state.py` | State model, validation and the store for the state file and profiles |
 | `src/avell_control/effects.py` | Software effects and the engine that paces them |
-| `src/avell_control/controller.py` | Daemon logic without D-Bus |
+| `src/avell_control/controller.py` | Keyboard daemon logic without D-Bus |
+| `src/avell_control/cooling.py` | Fans and battery: sysfs discovery and access (`SysfsHardware`), settings (`CoolingStore`), the fan controller and its safety rules (`CoolingController`). No GTK, no D-Bus |
 | `src/avell_control/dbus_api.py`, `dbus_service.py`, `daemon.py` | The D-Bus contract, the service and the `avell-ctld` entry point |
-| `src/avell_control/dbus_client.py`, `cli.py`, `gui/` | The clients: shared D-Bus client, `avell-ctl` and `avell-control-gui` |
-| `deploy/` | Launchers, systemd unit, udev rule, sysusers file, D-Bus and polkit files, desktop entry, icons, maintainer scripts and the deploy checks |
+| `src/avell_control/dbus_client.py`, `cli.py` | The shared D-Bus client and `avell-ctl` |
+| `src/avell_control/gui/` | `avell-control-gui`: `window.py` (sidebar and page switching, daemon traffic), `keyboard_page.py`, `system_pages.py` (Overview, Fans, Battery), `common.py` (protocols, CSS, page base) |
+| `kmod/` | The `qc71_laptop` kernel module (GPL-2.0), imported from upstream with `git subtree` and arranged by layer; see `kmod/ARCHITECTURE.md` |
+| `deploy/` | Launchers, `libexec/sysfs-helper`, systemd unit, udev rule, sysusers file, D-Bus and polkit files, desktop entry, icons, maintainer scripts, the DKMS package's files in `dkms/`, and the deploy checks |
 | `docs/` | This documentation |
 | `tests/` | The test suite; `tests/hardware/` holds the interactive hardware test |
-| `nfpm.yaml` | The definition of both packages |
+| `nfpm.yaml`, `nfpm-dkms.yaml` | The package definitions: `avell-control` and `avell-control-dkms` |
+| `mise.toml` | Pins nfpm and shellcheck for local checks |
 | `.github/workflows/` | CI, packaging and tagging workflows |
 
-The D-Bus contract is in [dbus-interface.md](dbus-interface.md) and the wire protocol in [protocol.md](protocol.md).
+The D-Bus contract is in [dbus-interface.md](dbus-interface.md), the keyboard protocol in [protocol.md](protocol.md), and the fan and battery path in [embedded-controller.md](embedded-controller.md).
 
 ## Development setup
 
@@ -31,7 +35,9 @@ uv pip install --python .venv/bin/python pytest ruff mypy
 uv pip install --python .venv/bin/python --no-deps -e .
 ```
 
-The `dev` extra in `pyproject.toml` lists the same tools.
+The `dev` extra in `pyproject.toml` lists the same tools. Without uv, `python3 -m venv --system-site-packages .venv` and pip work the same way.
+
+The packaging and shell tools come from [mise](https://mise.jdx.dev): `mise install` in the checkout installs the versions pinned in `mise.toml` (nfpm, the same version CI uses, and shellcheck), and puts them on `PATH` inside the checkout.
 
 Run the daemon on a private session bus without a keyboard or root, then use the CLI against it:
 
@@ -41,6 +47,8 @@ avell-ctl --bus session status
 ```
 
 The daemon reports the keyboard as not found and retries. `--no-polkit` is refused on the system bus.
+
+For fans and battery without the laptop, point the daemon at a fake sysfs tree with `--sysfs-root DIR`. `tests/conftest.py` has `FakeSysfs`, which builds one laid out like the real thing (qc71 platform device, the two hwmon chips with their `/sys/class/hwmon` links, `coretemp`, a battery); a few lines of Python build a tree you can then change by hand while `avell-ctl fan status` and the app follow along.
 
 ## Tests and checks
 
@@ -52,13 +60,15 @@ xvfb-run -a .venv/bin/pytest -q -p no:warnings
 deploy/check-deploy.sh
 ```
 
-The suite uses a fake keyboard and a private D-Bus daemon, so no hardware or root is needed. The GUI tests need a display, which `xvfb-run` provides, and skip without one. Tests use an allow-all authorizer, so they cannot show polkit problems on a real install; `tests/test_deploy_policy.py` and `deploy/check-deploy.sh` guard the owner annotation instead (see [safety.md](safety.md)). `tests/test_imports.py` pins which modules must import without PyGObject, and `tests/test_docs_links.py` checks the links in the Markdown files.
+The suite uses a fake keyboard and a private D-Bus daemon, so no hardware or root is needed. The GUI tests need a display, which `xvfb-run` provides, and skip without one. Tests use an allow-all authorizer, so they cannot show polkit problems on a real install; `tests/test_deploy_policy.py` and `deploy/check-deploy.sh` guard the owner annotation instead (see [safety.md](safety.md)). `tests/test_imports.py` pins which modules must import without PyGObject, and `tests/test_docs_links.py` checks the links in the Markdown files. Fans and battery are tested against `FakeSysfs` (`tests/test_cooling.py`, and over D-Bus in `tests/test_dbus.py`), and `tests/test_sysfs_helper.py` runs the root helper against it.
 
-`deploy/check-deploy.sh` checks shell syntax (and shellcheck when installed), the udev rule, the systemd unit and its hardening keys, the polkit owner annotation, the XML and desktop files, the icons, and that every source in `nfpm.yaml` exists. Tools that are not installed are skipped with a message.
+`deploy/check-deploy.sh` checks shell syntax (and shellcheck when installed), the udev rule, the systemd unit and its hardening keys and helper lines, the polkit owner annotation on every action, the XML and desktop files, the icons, that every source in both nfpm files exists, the DKMS definition, and that every object named in `kmod/Kbuild` has its source. Tools that are not installed are skipped with a message; `mise exec -- deploy/check-deploy.sh` brings shellcheck along.
+
+The kernel module builds against the running kernel with `make -C kmod` (headers needed, nothing installed). `kmod/` started as a `git subtree` of [pobrn/qc71_laptop](https://github.com/pobrn/qc71_laptop); file names are unchanged, so a fix can be sent upstream as is, with the paths flattened.
 
 ## Hardware test
 
-`tests/hardware/hw-test-installed.py` is an interactive script for a laptop with the real keyboard. See [../tests/hardware/README.md](../tests/hardware/README.md). The results so far are in [hardware.md](hardware.md). Update `docs/protocol.md` (verified or unverified, with the evidence file name) and the constants in `protocol.py` from what a run shows, and nowhere else.
+`tests/hardware/hw-test-installed.py` is an interactive script for a laptop with the real keyboard. See [../tests/hardware/README.md](../tests/hardware/README.md). The results so far, and the test plan for fans and battery, are in [hardware.md](hardware.md). Update `docs/protocol.md` (verified or unverified, with the evidence file name) and the constants in `protocol.py` from what a run shows, and nowhere else.
 
 ## Protocol rules
 
@@ -68,22 +78,25 @@ The suite uses a fake keyboard and a private D-Bus daemon, so no hardware or roo
 
 ## Packaging
 
-One `nfpm.yaml` builds an architecture independent `.deb` and `.rpm`. The code is installed under `/usr/lib/avell-control` with launchers that set `PYTHONPATH` (see [install.md](install.md)). The documentation is installed to `/usr/share/doc/avell-control/`. Build locally with nfpm:
+Two nfpm files build architecture independent `.deb` and `.rpm` packages: `nfpm.yaml` for `avell-control`, `nfpm-dkms.yaml` for `avell-control-dkms`. The code is installed under `/usr/lib/avell-control` with launchers that set `PYTHONPATH`, and the module sources under `/usr/src/qc71_laptop-avell/` for DKMS (see [install.md](install.md)). The documentation is installed to `/usr/share/doc/avell-control/`. Build locally with nfpm:
 
 ```text
-VERSION=0.1.2 nfpm package --packager deb --target dist/
-VERSION=0.1.2 nfpm package --packager rpm --target dist/
+for config in nfpm.yaml nfpm-dkms.yaml; do
+  for packager in deb rpm; do
+    VERSION=0.2.0 mise exec -- nfpm package --config $config --packager $packager --target dist/
+  done
+done
 deploy/check-packages.sh dist
 ```
 
-`deploy/check-packages.sh` inspects the built packages: payload paths and modes, the documentation files, dependency names and maintainer scripts. It needs `dpkg-deb`, and runs the rpm checks only if `rpm` is installed. When you add a file to `docs/`, add it to `nfpm.yaml` and to the list in `check-packages.sh`.
+`deploy/check-packages.sh` inspects the built packages: payload paths and modes, the documentation files, dependency names and relations (`Replaces`, `Conflicts`, `Recommends`), maintainer scripts, and that the DKMS package carries no build output. It needs `dpkg-deb`, and runs the rpm checks only if `rpm` is installed. Build from a clean tree: a `__pycache__` directory left by a test run gets packaged and fails the check. When you add a file to `docs/`, add it to `nfpm.yaml` and to the list in `check-packages.sh`; when you add a source folder to `kmod/`, add it to `nfpm-dkms.yaml` and `kmod/Kbuild`.
 
 ## Continuous integration and releases
 
 | Workflow | Runs | Does |
 |---|---|---|
 | `ci.yml` (CI) | Push and pull requests to main | Job `test`: ruff format and check, mypy, `deploy/check-deploy.sh` and pytest under Xvfb. Job `portable`: pytest on Python 3.10 to 3.14 without PyGObject |
-| `package.yml` (Package) | Called by Tag Release, on `v*` tags, and manually | Builds the `.deb` and `.rpm` with nfpm, runs `deploy/check-packages.sh`, lints the `.deb` with lintian (informational), uploads artifacts and attaches both files to the GitHub release |
+| `package.yml` (Package) | Called by Tag Release, on `v*` tags, and manually | Builds the `.deb` and `.rpm` of both packages with nfpm, runs `deploy/check-packages.sh`, lints the `.deb` with lintian (informational), uploads artifacts and attaches the four files to the GitHub release |
 | `tag-release.yml` (Tag Release) | Every push to main | Reads the version from `pyproject.toml`, creates or force-moves the tag `v<version>` to the new commit, then calls Package |
 
 Releasing: change `version` in `pyproject.toml` and push to main. Tag Release creates the new `v<version>` tag, and Package builds and attaches the packages. If the version is unchanged, a push to main moves the existing tag to the new commit and rebuilds that release's assets in place. Update the `VERSION=` examples in `nfpm.yaml` and this page when you bump.

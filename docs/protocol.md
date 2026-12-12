@@ -1,4 +1,6 @@
-# Device protocol
+# Keyboard protocol
+
+This page covers the keyboard backlight's USB protocol only. Fans and the battery charge limit go through the embedded controller and a kernel module instead; see [embedded-controller.md](embedded-controller.md).
 
 Status: first hardware test done on 2026-11-24 on a real ITE 8291 rev 0.02 laptop keyboard. Evidence: `rgb-test-20261124-011715.log` (frame log plus the tester's answers). Each assumption below is marked verified or unverified with that date. The facts come from public protocol descriptions and the test; all constants live in one file, `src/avell_control/protocol.py`, so a value that turns out to be wrong is a one-file fix. The code was written from these facts, not copied from any GPL driver.
 
@@ -88,3 +90,4 @@ If the `tuxedo-drivers` kernel module is loaded for this device it owns the HID 
 - [dbus-interface.md](dbus-interface.md): how the daemon exposes effects, speed and `allow_unverified`.
 - [usage.md](usage.md): the CLI view of speed, direction and effects.
 - [development.md](development.md): how to run the hardware test and where constants live.
+- [embedded-controller.md](embedded-controller.md): the fan and battery side, which does not use this protocol.

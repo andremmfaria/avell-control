@@ -1,8 +1,8 @@
 # Usage
 
-The `avell-ctl` command and the `avell-control-gui` window are both clients of the `avell-ctld` daemon, which talks to the keyboard. See [install.md](install.md) for setting it up and [hardware.md](hardware.md) for what the keyboard can and cannot do. Changing the keyboard needs an active local session, explained in [safety.md](safety.md).
+The `avell-ctl` command and the `avell-control-gui` app are both clients of the `avell-ctld` daemon, which drives the keyboard, the fans and the battery charge limit. See [install.md](install.md) for setting it up and [hardware.md](hardware.md) for what the hardware can and cannot do. Changing the keyboard needs an active local session; changing fans or the charge limit also asks for an administrator password, explained in [safety.md](safety.md).
 
-## Concepts
+## Keyboard concepts
 
 - **Zones.** The keyboard has 4 colour zones, numbered 1 to 4 from far left to far right. Keys are not individually addressable.
 - **Colours.** Six hex digits, `rrggbb`, with an optional leading `#`.
@@ -17,7 +17,7 @@ The `avell-ctl` command and the `avell-control-gui` window are both clients of t
 avell-ctl [--version] [--bus {system,session}] COMMAND ...
 ```
 
-`--bus session` is for development against a daemon on the session bus (see [development.md](development.md)). `avell-ctl --help` and `avell-ctl COMMAND --help` list everything; there is no man page.
+`--bus session` is for development against a daemon on the session bus (see [development.md](development.md)). `avell-ctl --help` and `avell-ctl COMMAND --help` list everything; there is no man page. The keyboard commands are below; fans and battery have their own sections.
 
 | Command | What it does |
 |---|---|
@@ -44,7 +44,7 @@ Options of `effect`:
 | `NAME` | One of `static`, `breathing`, `wave`, `rainbow`, `flashing`, `gradient` |
 | `--speed N` | 0 to 10, higher is faster, default 5. Out of range values are clamped with a message |
 | `--palette RRGGBB ...` | Up to 7 colours; if omitted, the firmware palette is used |
-| `--direction N` | 0 to 4, see Concepts above. Clamped like speed |
+| `--direction N` | 0 to 4, see Keyboard concepts above. Clamped like speed |
 | `--allow-unverified` | Allows `raindrop`, which does nothing on rev 0.02. Not listed in the help |
 
 Examples:
@@ -86,18 +86,67 @@ Setting colours, setting a firmware effect or running `effect static` stops a ru
 
 A profile is a named snapshot of the whole state: power, brightness, zones, the firmware effect and the software effect. Profiles are stored as JSON files in `/var/lib/avell-control/profiles`. Names match `[A-Za-z0-9_.-]`, up to 64 characters, and cannot start with a dot.
 
-## GUI
+## Fans
 
-Start `avell-control-gui` from the application menu (Avell Control) or a terminal. The window has these parts:
+Fan control needs the `qc71_laptop` kernel module (package `avell-control-dkms`, see [install.md](install.md)). Without it, `avell-ctl fan status` says the driver is not loaded and changes are refused.
 
-- A keyboard outline with four bands. Click a band to select that zone, then use the colour button to set its colour. The Flash button blinks the selected zone.
-- A switch for the backlight and a brightness slider (0 to 50).
-- A keyboard effect selector (static colours or a firmware effect) with a speed control (0 slowest, 10 fastest).
-- A software effect selector with Start and Stop buttons. The GUI starts the effect with its default options.
-- Profiles: a name field to save the current setup, and a list with Load and Delete for each saved profile.
-- A banner when the daemon is not running (see [troubleshooting.md](troubleshooting.md)).
+| Command | What it does |
+|---|---|
+| `fan status` | Driver and model, mode, full speed temperature, who drives the fans, the current target, each fan's speed and duty, every temperature, and the last error |
+| `fan auto` | Hands the fans to the firmware. This is the default and touches nothing |
+| `fan fixed PERCENT` | Both fans at one speed, 25 to 100 |
+| `fan preset NAME` | One of the preset curves: `quiet`, `balanced`, `performance` |
+| `fan curve TEMP:PERCENT ...` | Your own curve of 2 to 8 points |
+| `fan full-speed-temp CELSIUS` | The temperature (70 to 95, default 90) at or above which the fans run at 100 % in any manual mode |
+| `fan presets` | Lists the preset names |
 
-The GUI has no controls for the effect palette or direction; use the CLI for those. The GUI has only been smoke tested under Xvfb; nobody has looked at it on screen yet (see [todo.md](../todo.md)).
+`fixed`, `preset` and `curve` take `--allow-unverified`. Manual fan control is not yet verified on any model, so these commands are refused without it (see [hardware.md](hardware.md)). The choice is stored, so you give it once.
+
+How the modes work:
+
+- **Curve.** Each point is a temperature (30 to 95 °C) and a speed (25 to 100 %). Temperatures must rise from point to point and speeds must not fall. Between points the speed is interpolated; below the first point it is the first speed, above the last point the last speed. The curve follows the hottest of the CPU and the two fan sensors, checked every 2 seconds.
+- **Hysteresis.** When the temperature falls, the speed only drops once it is 4 °C below the point that raised it, so the fans do not hunt up and down around one temperature.
+- **Safety.** The fans never run below 25 % in a manual mode, run at 100 % at the full speed temperature, and go back to the firmware on any error, before suspend and when the daemon stops. The full list is in [safety.md](safety.md).
+
+| Preset | Points (°C:%) |
+|---|---|
+| `quiet` | 50:25, 65:35, 75:55, 85:80 |
+| `balanced` | 45:25, 60:40, 70:60, 80:85 |
+| `performance` | 40:35, 55:55, 65:75, 75:100 |
+
+Examples:
+
+```text
+avell-ctl fan status
+avell-ctl fan preset balanced --allow-unverified
+avell-ctl fan curve 45:25 60:40 70:60 80:85 --allow-unverified
+avell-ctl fan fixed 60 --allow-unverified
+avell-ctl fan full-speed-temp 85
+avell-ctl fan auto
+```
+
+Settings are stored in `/var/lib/avell-control/cooling.json` and re-applied at start and after resume.
+
+## Battery
+
+| Command | What it does |
+|---|---|
+| `battery status` | Charge, charging status, whether the driver offers a limit, the stored limit and the one in effect |
+| `battery limit PERCENT` | Stops charging at 50 to 100 % |
+| `battery unmanaged` | Stops managing the limit and leaves the firmware's current value alone |
+
+Keeping the battery below full most of the time slows its wear; 80 % is a common choice for a laptop that stays plugged in. The limit is stored and re-applied at every start, because the firmware may forget it. Whether the driver offers it depends on the firmware (see [embedded-controller.md](embedded-controller.md)).
+
+## The app
+
+Start `avell-control-gui` from the application menu (Avell Control) or a terminal. A sidebar on the left switches between four pages; in a narrow window the sidebar and the page take turns, with a back button.
+
+- **Overview.** Tiles for the CPU temperature, both fans and the battery, refreshed every 2 seconds. Temperatures are green, yellow from 65 °C and red from 85 °C. Below, one row per settings page with a summary; click it to open the page.
+- **Keyboard.** A keyboard outline with four bands: click a band to select that zone, then use the colour button. The Flash button blinks the selected zone. Then the backlight switch and brightness, the keyboard effect and its speed, the software effect with Start and Stop, and the profiles.
+- **Fans.** The driver and model, each fan's speed and duty, every temperature, and the controls: the mode (automatic, fixed speed, a preset curve, or a custom curve set with the CLI), the fixed speed, the full speed temperature, the current target and the last problem. Until the model is verified, the "Allow manual fan control" switch has to be on before a manual mode is accepted.
+- **Battery.** The charge and status, and the charge limit: a switch and the percentage.
+
+A banner shows when the daemon is not running (see [troubleshooting.md](troubleshooting.md)). The app has no controls for the keyboard effect palette or direction, or for editing a curve point by point; use the CLI for those.
 
 ## Related documentation
 
@@ -107,3 +156,4 @@ The GUI has no controls for the effect palette or direction; use the CLI for tho
 - [troubleshooting.md](troubleshooting.md): when a command fails.
 - [dbus-interface.md](dbus-interface.md): the same operations as D-Bus methods.
 - [protocol.md](protocol.md): how speed and effects map to frames.
+- [embedded-controller.md](embedded-controller.md): what is behind the fan and battery settings.

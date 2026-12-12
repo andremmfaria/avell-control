@@ -9,8 +9,8 @@ This is the contract between the daemon (`avell-ctld`) and its clients (`avell-c
 | Bus | system bus (`--bus session` exists for development and tests only) |
 | Well-known name | `io.github.andremmfaria.AvellControl` |
 | Object path | `/io/github/andremmfaria/AvellControl` |
-| Interface | `io.github.andremmfaria.AvellControl.Keyboard1` |
-| Polkit action | `io.github.andremmfaria.AvellControl.keyboard` |
+| Interfaces | `io.github.andremmfaria.AvellControl.Keyboard1`, `io.github.andremmfaria.AvellControl.Cooling1` (fans), `io.github.andremmfaria.AvellControl.Battery1`, all on the one object path |
+| Polkit actions | `io.github.andremmfaria.AvellControl.keyboard` for `Keyboard1`; `io.github.andremmfaria.AvellControl.hardware` for `Cooling1` and `Battery1` |
 
 ## Conventions
 
@@ -18,7 +18,8 @@ This is the contract between the daemon (`avell-ctld`) and its clients (`avell-c
 - The keyboard has 4 zones. Zone numbers are 1 to 4, left to right.
 - Brightness is 0 to 50. Speed is 0 to 10. Out of range values are rejected with `io.github.andremmfaria.AvellControl.Error.InvalidArgument`; they are never clamped silently on the bus (the CLI and GUI clamp before sending).
 - Profile names match `[A-Za-z0-9_.-]{1,64}` and may not start with a dot.
-- Read-only members (properties, `List*`, `GetState`) need no authorisation. Every method that changes state or the device is authorised with polkit action `io.github.andremmfaria.AvellControl.keyboard`, which is granted without a prompt to the active local session and denied otherwise.
+- Read-only members (properties, `List*`, `GetState`, `GetCoolingState`, `GetBatteryState`) need no authorisation. Every method that changes the keyboard or its stored state is authorised with polkit action `io.github.andremmfaria.AvellControl.keyboard`, which is granted without a prompt to the active local session and denied otherwise. Every method that changes the fans or the charge limit is authorised with `io.github.andremmfaria.AvellControl.hardware`, which asks the active local session for an administrator password (kept for a few minutes) and is denied otherwise.
+- In the `a{sv}` snapshots, whole numbers are sent as `u`, or as `i` when negative, so read them as plain integers whatever the type. A number that cannot be read is `-1`.
 
 ## Interface XML
 
@@ -115,7 +116,7 @@ This is the contract between the daemon (`avell-ctld`) and its clients (`avell-c
 </node>
 ```
 
-## Methods
+## Keyboard1 methods
 
 | Method | Behaviour |
 |---|---|
@@ -131,15 +132,42 @@ This is the contract between the daemon (`avell-ctld`) and its clients (`avell-c
 | `SaveProfile(s)` / `LoadProfile(s)` / `DeleteProfile(s)` / `ListProfiles()` | Named snapshots of the whole state (power, brightness, zones, effect, software effect) stored under `/var/lib/avell-control/profiles`. Saving an existing name overwrites it. Loading applies it at once. |
 | `GetState()` | Returns the same data as the properties plus `effect` options, `software_options`, `device_path` and `last_error`, as `a{sv}`. |
 
-## Properties and signals
+## Keyboard1 properties and signals
 
 All properties are read only. `Mode` is `static`, `off` or a firmware effect name. `SoftwareEffect` is the empty string when none runs. `StateChanged` is emitted after any change; clients should then re-read the properties or call `GetState`. `org.freedesktop.DBus.Properties.PropertiesChanged` is emitted as well.
+
+## Cooling1 methods
+
+Fan control needs the `qc71_laptop` kernel module (see [embedded-controller.md](embedded-controller.md)). Settings are validated and stored even when the module is missing; they apply when it appears. Hardware problems never fail a call: they show up in `GetCoolingState` as `last_error`, and the fans go back to the firmware.
+
+| Method | Behaviour |
+|---|---|
+| `SetFanAuto()` | The firmware drives the fans. The default. |
+| `SetFanFixed(u percent, a{sv} options)` | Both fans at `percent`, 25 to 100. |
+| `SetFanCurve(a(uu) points, a{sv} options)` | A curve of 2 to 8 (temperature, percent) points: temperatures 30 to 95 and strictly rising, percents 25 to 100 and never falling. It follows the hottest sensor, with 4 °C of hysteresis on the way down. |
+| `SetFanPreset(s name, a{sv} options)` | One of the names from `ListFanPresets`, applied as a curve. |
+| `SetFullSpeedTemperature(u celsius)` | 70 to 95. At or above it on any sensor, manual modes run at 100 %. |
+| `ListFanPresets()` | The preset names: `quiet`, `balanced`, `performance`. |
+| `GetCoolingState()` | `a{sv}` with `driver` (s, empty when no module), `model` (s), `control_available` (b), `verified` (b, the model is in the verified list), `mode` (s: `auto`, `fixed`, `curve`), `fixed_percent` (integer), `curve` (av of two numbers each), `full_speed_temp` (integer), `allow_unverified` (b), `manual_active` (b), `pwm_enable` (integer: 0 full, 1 manual, 2 automatic), `target_percent` (integer, -1 in automatic mode), `forced_full` (b), `fan_rpm` and `fan_percent` (av of integers), `temperatures` (a{sv} of doubles, `cpu` plus the EC sensors), `last_error` (s). |
+
+The only option key is `allow_unverified` (b, default false). On a model that is not verified, `SetFanFixed`, `SetFanCurve` and `SetFanPreset` are rejected with `InvalidArgument` unless it is true; the value is stored with the settings.
+
+## Battery1 methods
+
+| Method | Behaviour |
+|---|---|
+| `SetChargeLimit(u percent)` | Stop charging at 50 to 100 %. `0` stops managing the limit and leaves the firmware's value alone. Stored and re-applied at every start. |
+| `GetBatteryState()` | `a{sv}` with `present` (b), `limit_available` (b), `configured_limit` (integer, 0 when unmanaged), `current_limit` (integer, 0 when unknown), `capacity` (integer), `status` (s, as the kernel reports it) and `last_error` (s). |
+
+## Cooling1 and Battery1 signals
+
+Both interfaces emit `Changed` (no arguments) after a setting changes, when the fans go back to the firmware because of an error, and when the target fan speed changes. It is not emitted for every new temperature or fan speed reading: clients that show live readings call `GetCoolingState` and `GetBatteryState` on a timer (the app does every 2 seconds).
 
 ## Errors
 
 | Error name | Meaning |
 |---|---|
-| `io.github.andremmfaria.AvellControl.Error.InvalidArgument` | Bad colour, zone, range, name or option. |
+| `io.github.andremmfaria.AvellControl.Error.InvalidArgument` | Bad colour, zone, range, name, curve or option, or a manual fan mode on an unverified model without `allow_unverified`. |
 | `io.github.andremmfaria.AvellControl.Error.NotAuthorized` | Polkit denied the caller. |
 | `io.github.andremmfaria.AvellControl.Error.DeviceUnavailable` | The keyboard was not found or the write failed. The state is still stored and will be applied when the device returns. |
 | `io.github.andremmfaria.AvellControl.Error.NotFound` | Unknown profile. |
@@ -149,11 +177,13 @@ All properties are read only. `Mode` is `static`, `off` or a firmware effect nam
 - Writes to the keyboard are serialised; clients never see interleaved frames.
 - State is stored in `/var/lib/avell-control/state.json` and re-applied when the daemon starts, after resume from suspend (logind `PrepareForSleep(false)`), and retried every 5 seconds while the keyboard is missing or a write failed.
 - Software effects never run faster than their `fps`, and identical frames are not re-sent.
+- Fan settings are stored in `/var/lib/avell-control/cooling.json`. A manual mode is applied at start and after resume; before suspend and when the daemon stops, the fans go back to the firmware. The safety rules are in [safety.md](safety.md).
 
 ## Related documentation
 
 - [usage.md](usage.md): the CLI and GUI, which are clients of this interface.
 - [protocol.md](protocol.md): the frames the daemon sends for these calls.
-- [safety.md](safety.md): the polkit action and the permissions model.
+- [safety.md](safety.md): the polkit actions, the fan safety rules and the permissions model.
+- [embedded-controller.md](embedded-controller.md): where the fan and battery values come from.
 - [development.md](development.md): the repository layout and tests, including the check of the XML above.
 - [hardware.md](hardware.md): which effects and options are verified.

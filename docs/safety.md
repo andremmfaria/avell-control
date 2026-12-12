@@ -1,8 +1,8 @@
 # Safety
 
-This page describes what the daemon sends to the keyboard and what permissions the installation uses. The frame formats are in [protocol.md](protocol.md).
+This page describes what the daemon sends to the keyboard, the rules it follows for the fans and the charge limit, and what permissions the installation uses. The keyboard frame formats are in [protocol.md](protocol.md); the fan and battery files are in [embedded-controller.md](embedded-controller.md).
 
-## What the daemon sends
+## What the daemon sends to the keyboard
 
 - Only the documented frames: colour definitions (`14 ...`), the mode frame and the off frame (both `08 ...`). No other opcode exists in the code. Each frame is 8 bytes and the transport refuses to send anything else.
 - Every value is limited to its documented range before it reaches the wire: brightness 0 to 50, user speed 0 to 10, direction 0 to 4, colour channels 0 to 255, palette slots 1 to 7, zones 1 to 4. The clamping is in `protocol.py`. On the D-Bus interface, out of range values are rejected with `InvalidArgument` instead of being clamped, and the CLI clamps and prints a message before sending (see [dbus-interface.md](dbus-interface.md) and [usage.md](usage.md)).
@@ -17,23 +17,45 @@ This page describes what the daemon sends to the keyboard and what permissions t
 - No firmware update or flashing code exists in this project.
 - `raindrop` is rejected unless the caller passes `--allow-unverified`, because it did nothing on rev 0.02.
 
+## Fans
+
+The fan controller is written so that a mistake, a crash or a missing reading ends with the firmware in charge, never with stopped or stuck fans.
+
+- **Automatic by default.** Until you choose a manual mode, the daemon only reads fan speeds and temperatures. It writes nothing to the EC.
+- **Unverified models need consent.** Manual modes are refused unless the model is in the verified list or you allowed it (`--allow-unverified`, the app's switch, or the D-Bus option `allow_unverified`). The list is empty until the hardware test passes (see [hardware.md](hardware.md)).
+- **Never below 25 %.** No speed under 25 % is accepted or written, so a manual mode can never stop the fans.
+- **Full speed when hot.** At or above the full speed temperature (70 to 95 °C, default 90) on any sensor, both fans run at 100 % whatever the mode, until the temperature drops again.
+- **Back to the firmware on any failure.** If no temperature can be read, if a write fails, or if `pwm1_enable` does not read back as manual after a write, the daemon hands the fans back to the firmware (`pwm1_enable` 2, `manual_control` 0), records the error, and retries later.
+- **The firmware taking over is undone.** If the EC switches itself back to automatic while a manual mode is on, the daemon notices on its next check (every 2 seconds) and applies the mode again.
+- **Suspend and stop.** Before suspend and when the daemon stops, the fans go back to the firmware. If the daemon is killed before it can do that, the unit's stop step (`sysfs-helper release`, run as root) does it. At start, a manual mode left behind by an earlier run is released before anything else.
+- **Bounded values.** Curves have 2 to 8 points with temperatures from 30 to 95 °C, rising, and speeds that never fall. The D-Bus interface rejects anything else with `InvalidArgument`.
+
+## Battery charge limit
+
+Only values from 50 to 100 % are accepted. The limit is written to the battery's `charge_control_end_threshold` file, which the driver turns into one EC register; nothing else about charging is touched. `battery unmanaged` stops the daemon from writing it at all.
+
 ## Permissions model
 
 | Piece | What it does |
 |---|---|
 | System user `avell-control` | The daemon runs as this unprivileged user, created by sysusers.d. It has no login |
-| udev rule | Gives the group `avell-control` access to the keyboard's hidraw node with mode 0660. It is never world-writable. The daemon picks the vendor interface by its usage page |
-| systemd unit | Runs as `avell-control` with sandboxing: no new privileges, no capabilities, `ProtectSystem=strict`, `ProtectHome`, no network, only hidraw character devices reachable, and a system call filter. Its state directory is `/var/lib/avell-control` |
+| udev rule | Gives the group `avell-control` access to the keyboard's hidraw node with mode 0660, never world-writable; the daemon picks the vendor interface by its usage page. When the qc71_laptop devices appear it runs `sysfs-helper access` |
+| `sysfs-helper` | The only code that runs as root. `access` gives the group `avell-control` write access (mode 0664) to exactly these sysfs files: `pwm1_enable`, `pwm1`, `pwm2`, `manual_control` and `charge_control_end_threshold`. `release` hands the fans back to the firmware. It never sets a speed |
+| systemd unit | Runs as `avell-control` with sandboxing: no new privileges, no capabilities, `ProtectSystem=strict`, `ProtectHome`, no network, only hidraw character devices reachable, and a system call filter. `ProtectKernelTunables` is off because it would make all of `/sys` read only; as an unprivileged user the daemon can still write only the files above. It runs `sysfs-helper access` before the daemon and `sysfs-helper release` after it. Its state directory is `/var/lib/avell-control` |
 | D-Bus policy | Controls who may own the service name and call it on the system bus |
 | polkit action `io.github.andremmfaria.AvellControl.keyboard` | Needed for every method that changes the keyboard or the stored state. Allowed without a prompt for a local session that is active, denied otherwise |
+| polkit action `io.github.andremmfaria.AvellControl.hardware` | Needed for every method that changes the fans or the charge limit. Asks an active local session for an administrator password and keeps it for a few minutes (`auth_admin_keep`); denied otherwise. [install.md](install.md) shows a rule that allows one account without the prompt |
 
-Reading the state needs no authorisation, so anyone on the machine can run `avell-ctl status`. Profiles and state files are readable by anyone because the state directory mode is 0755 and the files are written with mode 0644; they contain colours and effect settings only.
+Reading the state needs no authorisation, so anyone on the machine can run `avell-ctl status`, `fan status` and `battery status`. Profiles and state files are readable by anyone because the state directory mode is 0755 and the files are written with mode 0644; they contain colours, effect settings and fan and charge settings only.
 
-The daemon is not root, so polkit only lets it check callers of other users if the action names the daemon user as owner, using the `org.freedesktop.policykit.owner` annotation. `deploy/check-deploy.sh` and `tests/test_deploy_policy.py` enforce that the annotation, the unit's `User=` and the sysusers name match. If you see "not authorized" on every change, see [troubleshooting.md](troubleshooting.md).
+The kernel module itself is the upstream `qc71_laptop` driver, arranged in folders; the only code changes are the include paths and one build fix (sent upstream). Under Secure Boot it is signed by DKMS with a key you enroll yourself (see [install.md](install.md)).
+
+The daemon is not root, so polkit only lets it check callers of other users if each action names the daemon user as owner, using the `org.freedesktop.policykit.owner` annotation. `deploy/check-deploy.sh` and `tests/test_deploy_policy.py` enforce that the annotation, the unit's `User=` and the sysusers name match. If you see "not authorized" on every change, see [troubleshooting.md](troubleshooting.md).
 
 ## Related documentation
 
 - [protocol.md](protocol.md): the frames and what is verified.
+- [embedded-controller.md](embedded-controller.md): the fan and battery files and what is unverified.
 - [hardware.md](hardware.md): evidence from the real keyboard.
 - [dbus-interface.md](dbus-interface.md): authorisation and errors on the bus.
 - [install.md](install.md): what the package sets up.
