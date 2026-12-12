@@ -84,7 +84,8 @@ def norm_effect(name: str, options: dict[str, Any]) -> dict[str, Any]:
     if name in protocol.UNSUPPORTED_EFFECTS and not allow:
         raise InvalidArgument(
             f"effect {name!r} is unsupported on ITE 8291 rev 0.02 (it did nothing in the "
-            "hardware test); pass allow_unverified=true to send it anyway"
+            "hardware test); pass allow_unverified=true (avell-ctl: --allow-unverified) "
+            "to send it anyway"
         )
     speed = check_range(
         "speed", options.get("speed", DEFAULT_SPEED), protocol.SPEED_MIN, protocol.SPEED_MAX

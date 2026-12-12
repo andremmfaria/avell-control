@@ -241,7 +241,8 @@ class FansPage(Page):
         for index, (row, label) in enumerate(self._fan_rows):
             rpm = rpms[index] if index < len(rpms) else -1
             percent = percents[index] if index < len(percents) else -1
-            label.set_label(f"{known(rpm, ' rpm')}, {known(percent, ' %')}")
+            duty = f", {percent} %" if percent >= 0 else ""
+            label.set_label(f"{known(rpm, ' rpm')}{duty}")
             row.set_sensitive(bool(driver))
 
     def _apply_temperatures(self, temps: dict[str, float]) -> None:

@@ -267,7 +267,8 @@ def _format_cooling(state: dict[str, Any]) -> str:
     percents = state.get("fan_percent", [])
     for index, rpm in enumerate(rpms):
         percent = percents[index] if index < len(percents) else -1
-        lines.append(f"fan {index + 1}           : {_known(rpm, ' rpm')}, {_known(percent, ' %')}")
+        duty = f", {percent} %" if percent >= 0 else ""
+        lines.append(f"fan {index + 1}           : {_known(rpm, ' rpm')}{duty}")
     for label, value in sorted(state.get("temperatures", {}).items()):
         lines.append(f"{label:<16}: {value:.0f} C")
     if state.get("last_error"):

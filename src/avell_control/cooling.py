@@ -22,6 +22,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from itertools import pairwise
@@ -62,6 +63,11 @@ CHARGE_LIMIT_MAX = 100
 
 TICK_SECONDS = 2.0
 RETRY_SECONDS = 10.0
+# Single CPU cores jump 20 C or more for about a second on short bursts of work (measured on the
+# A62: 47 C to 62 C and back). The fan policy uses the lowest of the last SMOOTH_SAMPLES readings,
+# so a rise counts only once it has lasted (SMOOTH_SAMPLES - 1) * TICK_SECONDS = 4 s, and a fall
+# counts at once. The full speed temperature is held back by the same 4 s at most.
+SMOOTH_SAMPLES = 3
 
 PRESETS: dict[str, list[tuple[int, int]]] = {
     "quiet": [(50, 25), (65, 35), (75, 55), (85, 80)],
@@ -435,6 +441,7 @@ class CoolingController:
         self.hottest: float | None = None
         self._tick_handle: object | None = None
         self._retry_handle: object | None = None
+        self._recent: deque[float] = deque(maxlen=SMOOTH_SAMPLES)
         self._suspended = False
         self._last_logged: dict[str, str] = {}
 
@@ -470,6 +477,8 @@ class CoolingController:
         self.startup()
 
     def _cancel_timers(self) -> None:
+        # The readings are only consecutive while the tick runs; start the window afresh.
+        self._recent.clear()
         for name in ("_tick_handle", "_retry_handle"):
             handle = getattr(self, name)
             if handle is not None:
@@ -581,7 +590,8 @@ class CoolingController:
         if not temps:
             self._fail_safe("no temperature reading")
             return
-        hottest = max(temps.values())
+        self._recent.append(max(temps.values()))
+        hottest = min(self._recent)
         self.hottest = hottest
         previous_forced = self.forced_full
         if hottest >= self.config.full_speed_temp:
@@ -651,7 +661,7 @@ class CoolingController:
             model = self.found.model or "this model"
             raise InvalidArgument(
                 f"manual fan control is not verified on {model}; "
-                "pass allow_unverified=true to use it anyway"
+                "pass allow_unverified=true (avell-ctl: --allow-unverified) to use it anyway"
             )
 
     def set_auto(self) -> None:
@@ -722,7 +732,13 @@ class CoolingController:
             "target_percent": -1 if self.target_percent is None else self.target_percent,
             "forced_full": self.forced_full,
             "fan_rpm": [-1 if v is None else v for v in self.hardware.fan_rpms(found)],
-            "fan_percent": [-1 if v is None else v for v in self.hardware.fan_percents(found)],
+            # Under firmware control the EC does not keep the duty registers up to date (on the
+            # A62, pwm2 keeps the last value written in manual mode), so no duty is reported.
+            "fan_percent": (
+                [-1] * FAN_COUNT
+                if enable == PWM_ENABLE_AUTO
+                else [-1 if v is None else v for v in self.hardware.fan_percents(found)]
+            ),
             "temperatures": self.hardware.temperatures(found),
             "last_error": self.fan_error,
         }

@@ -92,7 +92,7 @@ Fan control needs the `qc71_laptop` kernel module (package `avell-control-dkms`,
 
 | Command | What it does |
 |---|---|
-| `fan status` | Driver and model, mode, full speed temperature, who drives the fans, the current target, each fan's speed and duty, every temperature, and the last error |
+| `fan status` | Driver and model, mode, full speed temperature, who drives the fans, the current target, each fan's speed and, in a manual mode, its duty (the firmware does not keep the duty current under automatic control), every temperature, and the last error |
 | `fan auto` | Hands the fans to the firmware. This is the default and touches nothing |
 | `fan fixed PERCENT` | Both fans at one speed, 25 to 100 |
 | `fan preset NAME` | One of the preset curves: `quiet`, `balanced`, `performance` |
@@ -104,7 +104,7 @@ Fan control needs the `qc71_laptop` kernel module (package `avell-control-dkms`,
 
 How the modes work:
 
-- **Curve.** Each point is a temperature (30 to 95 °C) and a speed (25 to 100 %). Temperatures must rise from point to point and speeds must not fall. Between points the speed is interpolated; below the first point it is the first speed, above the last point the last speed. The curve follows the hottest of the CPU and the two fan sensors, checked every 2 seconds.
+- **Curve.** Each point is a temperature (30 to 95 °C) and a speed (25 to 100 %). Temperatures must rise from point to point and speeds must not fall. Between points the speed is interpolated; below the first point it is the first speed, above the last point the last speed. The curve follows the hottest of the CPU and the two fan sensors, checked every 2 seconds. A rise counts once it has lasted 4 seconds (the lowest of the last three readings is used), so the one-second jumps of a single CPU core on short bursts of work do not make the fans surge; a fall counts at once.
 - **Hysteresis.** When the temperature falls, the speed only drops once it is 4 °C below the point that raised it, so the fans do not hunt up and down around one temperature.
 - **Safety.** The fans never run below 25 % in a manual mode, run at 100 % at the full speed temperature, and go back to the firmware on any error, before suspend and when the daemon stops. The full list is in [safety.md](safety.md).
 

@@ -144,11 +144,11 @@ Fan control needs the `qc71_laptop` kernel module (see [embedded-controller.md](
 |---|---|
 | `SetFanAuto()` | The firmware drives the fans. The default. |
 | `SetFanFixed(u percent, a{sv} options)` | Both fans at `percent`, 25 to 100. |
-| `SetFanCurve(a(uu) points, a{sv} options)` | A curve of 2 to 8 (temperature, percent) points: temperatures 30 to 95 and strictly rising, percents 25 to 100 and never falling. It follows the hottest sensor, with 4 °C of hysteresis on the way down. |
+| `SetFanCurve(a(uu) points, a{sv} options)` | A curve of 2 to 8 (temperature, percent) points: temperatures 30 to 95 and strictly rising, percents 25 to 100 and never falling. It follows the hottest sensor, smoothed so a rise counts once it has lasted 4 seconds, with 4 °C of hysteresis on the way down. |
 | `SetFanPreset(s name, a{sv} options)` | One of the names from `ListFanPresets`, applied as a curve. |
 | `SetFullSpeedTemperature(u celsius)` | 70 to 95. At or above it on any sensor, manual modes run at 100 %. |
 | `ListFanPresets()` | The preset names: `quiet`, `balanced`, `performance`. |
-| `GetCoolingState()` | `a{sv}` with `driver` (s, empty when no module), `model` (s), `control_available` (b), `verified` (b, the model is in the verified list), `mode` (s: `auto`, `fixed`, `curve`), `fixed_percent` (integer), `curve` (av of two numbers each), `full_speed_temp` (integer), `allow_unverified` (b), `manual_active` (b), `pwm_enable` (integer: 0 full, 1 manual, 2 automatic), `target_percent` (integer, -1 in automatic mode), `forced_full` (b), `fan_rpm` and `fan_percent` (av of integers), `temperatures` (a{sv} of doubles, `cpu` plus the EC sensors), `last_error` (s). |
+| `GetCoolingState()` | `a{sv}` with `driver` (s, empty when no module), `model` (s), `control_available` (b), `verified` (b, the model is in the verified list), `mode` (s: `auto`, `fixed`, `curve`), `fixed_percent` (integer), `curve` (av of two numbers each), `full_speed_temp` (integer), `allow_unverified` (b), `manual_active` (b), `pwm_enable` (integer: 0 full, 1 manual, 2 automatic), `target_percent` (integer, -1 in automatic mode), `forced_full` (b), `fan_rpm` and `fan_percent` (av of integers, -1 when unknown; `fan_percent` is all -1 while `pwm_enable` is 2, because the EC does not keep the duty current then), `temperatures` (a{sv} of doubles, `cpu` plus the EC sensors), `last_error` (s). |
 
 The only option key is `allow_unverified` (b, default false). On a model that is not verified, `SetFanFixed`, `SetFanCurve` and `SetFanPreset` are rejected with `InvalidArgument` unless it is true; the value is stored with the settings.
 

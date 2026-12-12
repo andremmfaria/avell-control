@@ -21,6 +21,8 @@ from avell_control.state import InvalidArgument
 from .conftest import A62_MODEL, FakeScheduler, FakeSysfs
 
 ALLOW = {"allow_unverified": True}
+# A rise counts once every reading in the smoothing window has seen it; a fall counts at once.
+RISE = cooling.TICK_SECONDS * cooling.SMOOTH_SAMPLES
 
 
 class CoolingRig:
@@ -180,7 +182,7 @@ def test_curve_follows_hottest_sensor(crig: CoolingRig, full: FakeSysfs) -> None
     curve = [(40, 30), (60, 50), (80, 100)]
     crig.controller.set_curve(curve, ALLOW)
     full.set_temps(cpu=45, fan1=70, fan2=50)
-    crig.scheduler.advance(cooling.TICK_SECONDS)
+    crig.scheduler.advance(RISE)
     assert crig.controller.target_percent == curve_percent(curve, 70)
     assert crig.pwm("pwm1") == str(cooling.percent_to_pwm(curve_percent(curve, 70)))
 
@@ -189,7 +191,7 @@ def test_curve_hysteresis(crig: CoolingRig, full: FakeSysfs) -> None:
     curve = [(40, 30), (60, 50), (80, 100)]
     crig.controller.set_curve(curve, ALLOW)
     full.set_temps(cpu=70, fan1=40, fan2=40)
-    crig.scheduler.advance(cooling.TICK_SECONDS)
+    crig.scheduler.advance(RISE)
     high = crig.controller.target_percent
     assert high == curve_percent(curve, 70)
     # A small drop keeps the speed.
@@ -202,7 +204,7 @@ def test_curve_hysteresis(crig: CoolingRig, full: FakeSysfs) -> None:
     assert crig.controller.target_percent == curve_percent(curve, 60 + cooling.HYSTERESIS_C)
     # Rising again follows the curve directly.
     full.set_temps(cpu=75, fan1=40, fan2=40)
-    crig.scheduler.advance(cooling.TICK_SECONDS)
+    crig.scheduler.advance(RISE)
     assert crig.controller.target_percent == curve_percent(curve, 75)
 
 
@@ -210,13 +212,50 @@ def test_full_speed_temperature_overrides_mode(crig: CoolingRig, full: FakeSysfs
     crig.controller.set_fixed(30, ALLOW)
     crig.controller.set_full_speed_temp(80)
     full.set_temps(cpu=81)
-    crig.scheduler.advance(cooling.TICK_SECONDS)
+    crig.scheduler.advance(RISE)
     assert crig.controller.forced_full
     assert crig.pwm("pwm1") == crig.pwm("pwm2") == "255"
     full.set_temps(cpu=60)
     crig.scheduler.advance(cooling.TICK_SECONDS)
     assert not crig.controller.forced_full
     assert crig.pwm("pwm1") == str(cooling.percent_to_pwm(30))
+
+
+def test_snapshot_reports_duty_under_manual_control(crig: CoolingRig) -> None:
+    crig.controller.set_fixed(40, ALLOW)
+    snap = crig.controller.cooling_snapshot()
+    assert snap["pwm_enable"] == 1
+    assert snap["fan_percent"] == [40, 40]
+
+
+def test_short_spike_does_not_move_the_fans(crig: CoolingRig, full: FakeSysfs) -> None:
+    # Measured on the A62: one core jumps from 47 C to 62 C or more for about a second.
+    crig.controller.set_curve([(40, 30), (60, 50), (80, 100)], ALLOW)
+    crig.controller.set_full_speed_temp(75)
+    full.set_temps(cpu=50, fan1=40, fan2=40)
+    crig.scheduler.advance(RISE)
+    steady = crig.controller.target_percent
+    full.set_temps(cpu=85, fan1=40, fan2=40)
+    crig.scheduler.advance(cooling.TICK_SECONDS)
+    full.set_temps(cpu=50, fan1=40, fan2=40)
+    crig.scheduler.advance(RISE)
+    assert not crig.controller.forced_full
+    assert crig.controller.target_percent == steady
+    assert crig.pwm("pwm1") == str(cooling.percent_to_pwm(steady))
+
+
+def test_sustained_heat_reaches_full_speed_within_the_window(
+    crig: CoolingRig, full: FakeSysfs
+) -> None:
+    crig.controller.set_fixed(30, ALLOW)
+    crig.controller.set_full_speed_temp(75)
+    full.set_temps(cpu=80)
+    for _ in range(cooling.SMOOTH_SAMPLES - 1):
+        crig.scheduler.advance(cooling.TICK_SECONDS)
+        assert not crig.controller.forced_full
+    crig.scheduler.advance(cooling.TICK_SECONDS)
+    assert crig.controller.forced_full
+    assert crig.pwm("pwm1") == "255"
 
 
 def test_full_speed_temperature_range(crig: CoolingRig) -> None:
@@ -394,7 +433,8 @@ def test_snapshot_shapes(crig: CoolingRig) -> None:
     snap = crig.controller.cooling_snapshot()
     assert snap["driver"] == "qc71_laptop"
     assert snap["fan_rpm"] == [2600, 2400]
-    assert snap["fan_percent"] == [30, 30]  # pwm 77 of 255
+    # Firmware control: the EC does not keep the duty registers current, so none is reported.
+    assert snap["fan_percent"] == [-1, -1]
     assert snap["pwm_enable"] == 2
     assert snap["target_percent"] == -1
     assert snap["verified"] is False

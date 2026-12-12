@@ -72,9 +72,9 @@ Run these in order on the laptop, with the module installed and loaded (see [ins
 1. `sudo dmesg | grep -i qc71`: the module loads and lists its features (`fan-boost`, `charge-limit`).
 2. `avell-ctl fan status`: both fan speeds and the two fan temperatures look plausible against `sensors`.
 3. `avell-ctl fan fixed 60 --allow-unverified`: both fans change speed audibly within a few seconds, and `fan status` shows the new duty.
-4. `avell-ctl fan fixed 25` and `avell-ctl fan fixed 100`: the extremes work, and the fans never stop.
+4. `avell-ctl fan fixed 25 --allow-unverified` and `avell-ctl fan fixed 100 --allow-unverified`: the extremes work, and the fans never stop.
 5. `avell-ctl fan auto`: the firmware takes over again, and the keyboard backlight and performance mode keys work as before.
-6. A preset curve under load (a compile or `stress-ng --cpu 0`): the speed follows the temperature, and `avell-ctl fan full-speed-temp 75` forces full speed once the CPU passes 75 °C.
+6. A preset curve under load (`avell-ctl fan preset balanced --allow-unverified`, then a compile or `stress-ng --cpu 0`): the speed follows the temperature, and `avell-ctl fan full-speed-temp 75` forces full speed once the CPU passes 75 °C.
 7. Suspend and resume with a manual mode on: the fans run under firmware control while suspended and return to the mode after resume.
 8. `sudo systemctl kill -s KILL avell-ctld`: the unit's stop step hands the fans back to the firmware.
 9. `avell-ctl battery limit 80`, then charge past 80 %: charging stops near 80 %, and the limit survives a reboot.
