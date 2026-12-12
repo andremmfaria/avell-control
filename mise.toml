@@ -1,0 +1,5 @@
+# Development tools for the checks in deploy/ (CI installs the same versions its own way).
+# Run `mise install` once in this directory; mise then puts them on PATH here.
+[tools]
+nfpm = "2.49.0"
+shellcheck = "latest"
