@@ -160,7 +160,10 @@ dkms_conf=$here/dkms/dkms.conf
 for key in 'PACKAGE_NAME="qc71_laptop"' 'PACKAGE_VERSION="avell"' 'BUILT_MODULE_NAME\[0\]="qc71_laptop"' 'AUTOINSTALL="yes"'; do
     if grep -Eq "^$key\$" "$dkms_conf"; then ok "dkms.conf has $key"; else bad "dkms.conf has $key"; fi
 done
-if grep -q '^MODNAME = qc71_laptop$' "$repo/kmod/Makefile"; then
+if [ ! -f "$repo/kmod/Makefile" ]; then
+    echo "kmod/ is empty: run git submodule update --init"
+fi
+if grep -q '^MODNAME = qc71_laptop$' "$repo/kmod/Makefile" 2>/dev/null; then
     ok "kmod/Makefile builds qc71_laptop"
 else
     bad "kmod/Makefile builds qc71_laptop"

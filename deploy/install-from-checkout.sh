@@ -6,7 +6,8 @@
 #   1. Secure Boot on and the DKMS key not enrolled: runs avell-control-enroll-key (mokutil asks
 #      for a one-time password), then stops and asks you to reboot and choose Enroll MOK.
 #   2. Otherwise: builds avell-control and avell-control-dkms from the committed files (git
-#      archive of HEAD, so local changes and build output never get packaged) with nfpm from
+#      archive of HEAD and of the kmod submodule, so local changes and build output never get
+#      packaged) with nfpm from
 #      mise.toml, installs both with apt or dnf, and shows whether the module loaded.
 #
 # usage: deploy/install-from-checkout.sh [--skip-key]
@@ -63,7 +64,12 @@ fi
 say "Building avell-control $version from HEAD"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+# git archive leaves submodules out, so the kernel module sources come from the kmod submodule
+# at the commit HEAD records.
+git -C "$repo" submodule update --init kmod
 git -C "$repo" archive --format=tar HEAD | tar -x -C "$work"
+mkdir -p "$work/kmod"
+git -C "$repo/kmod" archive --format=tar HEAD | tar -x -C "$work/kmod"
 mkdir -p "$repo/dist"
 (cd "$repo" && mise install --quiet >/dev/null)
 nfpm=$(cd "$repo" && mise which nfpm)

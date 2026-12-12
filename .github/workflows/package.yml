@@ -22,7 +22,10 @@ jobs:
   package:
     runs-on: ubuntu-latest
     steps:
+      # The DKMS package ships the kernel module sources from the kmod/ submodule.
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       # rpm is only needed to inspect the .rpm; lintian to lint the .deb.
       - name: Install system packages

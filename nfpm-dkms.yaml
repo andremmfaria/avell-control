@@ -1,8 +1,9 @@
 # The kernel module package. Build with:
 #   VERSION=0.2.0 nfpm package --config nfpm-dkms.yaml --packager deb --target dist/
 #   VERSION=0.2.0 nfpm package --config nfpm-dkms.yaml --packager rpm --target dist/
-# It ships the qc71_laptop sources from kmod/ (a git subtree of github.com/pobrn/qc71_laptop,
-# GPL-2.0) and lets DKMS build and sign the module for each installed kernel. The sources are
+# It ships the qc71_laptop sources from kmod/ (a git submodule: github.com/pobrn/qc71_laptop plus
+# one build fix, from the fork github.com/andremmfaria/qc71_laptop; GPL-2.0; check out with
+# git submodule update --init) and lets DKMS build and sign the module for each installed kernel. The sources are
 # architecture independent; DKMS compiles them on the machine.
 name: avell-control-dkms
 arch: all

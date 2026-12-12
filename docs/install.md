@@ -75,7 +75,7 @@ The Debian package lists `udev` as a dependency; the Fedora package declares `sy
 
 | Path | Purpose |
 |---|---|
-| `/usr/src/qc71_laptop-avell/` | The module sources, `Kbuild`, `Makefile` and `dkms.conf` |
+| `/usr/src/qc71_laptop-avell/` | The module sources, upstream's `Makefile` and our `dkms.conf` |
 | `/usr/sbin/avell-control-enroll-key` | The Secure Boot key enrollment script |
 | `/usr/lib/modprobe.d/avell-control-dkms.conf` | Blacklists `uniwill_laptop` |
 | `/usr/share/doc/avell-control-dkms/` | The upstream README and the GPL as `copyright` |
