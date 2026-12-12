@@ -442,3 +442,113 @@ def test_snapshot_shapes(crig: CoolingRig) -> None:
     assert snap["target_percent"] == -1
     assert snap["verified"] is True  # the A62 / G1555 MUV is verified
     assert isinstance(snap["temperatures"]["cpu"], float)
+
+
+# --- performance mode, fan boost, super key lock ------------------------------------------
+@pytest.fixture
+def prig(tmp_path: Path, sysfs: FakeSysfs) -> CoolingRig:
+    sysfs.add_qc71(platform=True)
+    sysfs.add_cpu(50)
+    sysfs.set_model(A62_MODEL)
+    rig = CoolingRig(tmp_path, sysfs)
+    rig.controller.startup()
+    return rig
+
+
+def platform_file(rig: CoolingRig, name: str) -> str:
+    return rig.sysfs.read(rig.sysfs.platform / name)
+
+
+def test_performance_mode_is_stored_and_reapplied(prig: CoolingRig, tmp_path: Path) -> None:
+    assert platform_file(prig, "performance_mode") == "office"  # untouched while unmanaged
+    prig.controller.set_performance_mode("gaming")
+    assert platform_file(prig, "performance_mode") == "gaming"
+    snap = prig.controller.cooling_snapshot()
+    assert snap["performance_modes"] == ["office", "gaming"]
+    assert snap["performance_mode"] == "gaming"
+    assert snap["configured_performance_mode"] == "gaming"
+    # The EC starts in its default mode after a reboot or a resume; the daemon puts it back.
+    (prig.sysfs.platform / "performance_mode").write_text("office\n")
+    prig.controller = prig.make()
+    prig.controller.startup()
+    assert platform_file(prig, "performance_mode") == "gaming"
+    with pytest.raises(InvalidArgument):
+        prig.controller.set_performance_mode("turbo")
+
+
+def test_performance_mode_not_offered(crig: CoolingRig) -> None:
+    with pytest.raises(InvalidArgument, match="no performance mode"):
+        crig.controller.set_performance_mode("gaming")
+    snap = crig.controller.cooling_snapshot()
+    assert snap["performance_modes"] == [] and snap["performance_mode"] == ""
+    assert snap["fan_boost_available"] is False and snap["fan_boost"] == -1
+    assert snap["super_key_lock"] == -1
+
+
+def test_fan_boost_mode_and_back_to_auto(prig: CoolingRig) -> None:
+    prig.controller.set_boost()
+    assert prig.controller.config.mode == "boost"
+    assert platform_file(prig, "fan_boost") == "1"
+    assert prig.pwm("pwm1_enable") == "2"  # the EC drives the fans
+    assert prig.controller.cooling_snapshot()["fan_boost"] == 1
+    prig.controller.set_auto()
+    assert platform_file(prig, "fan_boost") == "0"
+
+
+def test_fan_boost_key_is_left_alone_in_auto(prig: CoolingRig) -> None:
+    (prig.sysfs.platform / "fan_boost").write_text("1\n")  # the key was pressed
+    prig.controller.apply()
+    assert platform_file(prig, "fan_boost") == "1"
+    # An explicit choice of automatic ends it.
+    prig.controller.set_auto()
+    assert platform_file(prig, "fan_boost") == "0"
+
+
+def test_fan_boost_reapplied_and_manual_mode_takes_over(prig: CoolingRig) -> None:
+    prig.controller.set_boost()
+    (prig.sysfs.platform / "fan_boost").write_text("0\n")  # lost over a resume
+    prig.controller.resume()
+    assert platform_file(prig, "fan_boost") == "1"
+    prig.controller.set_fixed(60, {})
+    assert prig.pwm("pwm1_enable") == "1" and prig.manual_control() == "1"
+
+
+def test_fan_boost_not_offered(crig: CoolingRig) -> None:
+    with pytest.raises(InvalidArgument, match="no fan boost"):
+        crig.controller.set_boost()
+
+
+def test_super_key_lock(prig: CoolingRig) -> None:
+    prig.controller.set_super_key_lock(True)
+    assert platform_file(prig, "super_key_lock") == "1"
+    assert prig.controller.cooling_snapshot()["super_key_lock"] == 1
+    (prig.sysfs.platform / "super_key_lock").write_text("0\n")
+    prig.controller.apply()
+    assert platform_file(prig, "super_key_lock") == "1"
+    with pytest.raises(InvalidArgument):
+        prig.controller.set_super_key_lock(1)  # type: ignore[arg-type]
+
+
+def test_platform_write_failure_is_reported(prig: CoolingRig) -> None:
+    prig.controller.set_performance_mode("gaming")
+    target = prig.sysfs.platform / "performance_mode"
+    target.write_text("office\n")
+    target.chmod(0o444)
+    try:
+        prig.controller.apply()
+        snap = prig.controller.cooling_snapshot()
+        assert "performance mode not applied" in snap["platform_error"]
+        assert snap["last_error"] == ""  # the fans are not affected
+    finally:
+        target.chmod(0o644)
+
+
+def test_platform_settings_persist(prig: CoolingRig) -> None:
+    prig.controller.set_performance_mode("gaming")
+    prig.controller.set_super_key_lock(True)
+    loaded = prig.store.load()
+    assert loaded.performance_mode == "gaming" and loaded.super_key_lock is True
+    with pytest.raises(InvalidArgument):
+        CoolingConfig.from_dict({"performance_mode": "turbo"})
+    with pytest.raises(InvalidArgument):
+        CoolingConfig.from_dict({"super_key_lock": "yes"})

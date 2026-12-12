@@ -85,7 +85,7 @@ def bus_address() -> Iterator[str]:
 def env(bus_address: str, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Env]:
     tmp = tmp_path_factory.mktemp("dbus")
     sysfs = FakeSysfs(tmp / "sys")
-    sysfs.add_qc71()
+    sysfs.add_qc71(platform=True)
     sysfs.add_cpu(50)
     sysfs.add_battery(limit=0)
     sysfs.set_model(A62_MODEL)
@@ -252,6 +252,32 @@ def test_cooling_over_bus(client: Client, env: Env) -> None:
     client.set_fan_auto()
     assert (pwm / "pwm1_enable").read_text().strip() == "2"
     assert (env.sysfs.platform / "manual_control").read_text().strip() == "0"
+
+
+def test_platform_settings_over_bus(
+    client: Client, env: Env, capsys: pytest.CaptureFixture[str]
+) -> None:
+    platform = env.sysfs.platform
+    client.set_performance_mode("gaming")
+    assert (platform / "performance_mode").read_text().strip() == "gaming"
+    client.set_fan_boost()
+    assert (platform / "fan_boost").read_text().strip() == "1"
+    client.set_super_key_lock(True)
+    assert (platform / "super_key_lock").read_text().strip() == "1"
+    state = client.get_cooling_state()
+    assert state["mode"] == "boost" and state["fan_boost"] == 1
+    assert state["performance_mode"] == "gaming" and state["super_key_lock"] == 1
+    with pytest.raises(ClientError) as info:
+        client.set_performance_mode("turbo")
+    assert info.value.kind == "InvalidArgument"
+    assert run_cli(client, "performance", "office") == 0
+    assert run_cli(client, "superkey", "unlock") == 0
+    assert run_cli(client, "fan", "auto") == 0
+    assert (platform / "fan_boost").read_text().strip() == "0"
+    assert run_cli(client, "performance", "status") == 0
+    assert run_cli(client, "superkey", "status") == 0
+    out = capsys.readouterr().out
+    assert "performance     : office" in out and "unlocked" in out
 
 
 def test_battery_over_bus(client: Client, env: Env) -> None:

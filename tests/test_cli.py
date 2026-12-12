@@ -115,3 +115,19 @@ def test_effect_help_lists_no_raindrop(capsys: pytest.CaptureFixture[str]) -> No
 def test_effect_allow_unverified_is_forwarded() -> None:
     _, c = run("effect", "raindrop", "--allow-unverified")
     assert c.calls == [("set_effect", "raindrop", {"allow_unverified": True})]
+
+
+def test_platform_commands() -> None:
+    assert run("performance", "gaming")[1].calls == [("set_performance_mode", "gaming")]
+    assert run("superkey", "lock")[1].calls == [("set_super_key_lock", True)]
+    assert run("superkey", "unlock")[1].calls == [("set_super_key_lock", False)]
+    assert run("fan", "boost")[1].calls == [("set_fan_boost",)]
+
+
+def test_performance_status_without_support() -> None:
+    assert "not offered" in cli._format_performance({"performance_modes": []})
+    text = cli._format_cooling(
+        {"mode": "auto", "fan_boost": 1, "performance_mode": "gaming", "super_key_lock": 0}
+    )
+    assert "fan boost on, from the key" in text
+    assert "performance     : gaming" in text and "super key       : unlocked" in text

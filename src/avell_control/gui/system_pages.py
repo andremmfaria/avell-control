@@ -11,6 +11,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk  # noqa: E402
 
 from .. import cooling, dbus_api  # noqa: E402
+from ..cooling import PERFORMANCE_MODES  # noqa: E402
 from ..dbus_client import Client  # noqa: E402
 from .common import Host, Page, known, set_temp_class, suffix_label  # noqa: E402
 
@@ -28,6 +29,7 @@ UNVERIFIED = (
 # (kind, preset name, label) for each entry of the fan mode list.
 FAN_MODES: list[tuple[str, str, str]] = [
     ("auto", "", "Automatic (firmware)"),
+    ("boost", "", "Full speed (fan boost)"),
     ("fixed", "", "Fixed speed"),
     *[("preset", name, f"{name.capitalize()} curve") for name in cooling.PRESETS],
     ("custom", "", "Custom curve"),
@@ -41,8 +43,8 @@ def sensor_label(name: str) -> str:
 def fan_mode_index(state: dict[str, Any]) -> int:
     mode = state.get("mode", "auto")
     kinds = [kind for kind, _name, _label in FAN_MODES]
-    if mode == "fixed":
-        return kinds.index("fixed")
+    if mode in ("fixed", "boost"):
+        return kinds.index(mode)
     if mode == "curve":
         curve = [tuple(point) for point in state.get("curve", [])]
         for index, (kind, name, _label) in enumerate(FAN_MODES):
@@ -55,9 +57,10 @@ def fan_mode_index(state: dict[str, Any]) -> int:
 def fan_mode_text(state: dict[str, Any]) -> str:
     index = fan_mode_index(state)
     kind, _name, label = FAN_MODES[index]
-    if kind == "fixed":
-        return f"Fixed at {state.get('fixed_percent')} %"
-    return label
+    text = f"Fixed at {state.get('fixed_percent')} %" if kind == "fixed" else label
+    if state.get("performance_mode"):
+        text += f", {state['performance_mode']} mode"
+    return text
 
 
 class StatTile(Gtk.Box):
@@ -183,6 +186,23 @@ class FansPage(Page):
             self._status.add(row)
         self.box.append(self._status)
 
+        self._performance = Adw.PreferencesGroup(
+            title="Performance",
+            description="Office keeps the CPU at lower power limits with a quieter fan table, "
+            "gaming allows more power. The firmware sets the limits.",
+        )
+        self._perf_row = Adw.ComboRow(
+            title="Mode", model=Gtk.StringList.new([m.capitalize() for m in PERFORMANCE_MODES])
+        )
+        self._perf_row.connect("notify::selected", self._on_performance)
+        self._performance.add(self._perf_row)
+        self._super_row = Adw.SwitchRow(
+            title="Lock the Windows key", subtitle="So it does not open the overview in games"
+        )
+        self._super_row.connect("notify::active", self._on_super_key)
+        self._performance.add(self._super_row)
+        self.box.append(self._performance)
+
         self._temps = Adw.PreferencesGroup(title="Temperatures")
         self._temp_rows: dict[str, tuple[Adw.ActionRow, Gtk.Label]] = {}
         self.box.append(self._temps)
@@ -227,6 +247,7 @@ class FansPage(Page):
         self._updating = True
         try:
             self._apply_status(state)
+            self._apply_performance(state)
             self._apply_temperatures(dict(state.get("temperatures", {})))
             self._apply_control(state)
         finally:
@@ -244,6 +265,18 @@ class FansPage(Page):
             duty = f", {percent} %" if percent >= 0 else ""
             label.set_label(f"{known(rpm, ' rpm')}{duty}")
             row.set_sensitive(bool(driver))
+
+    def _apply_performance(self, state: dict[str, Any]) -> None:
+        modes = list(state.get("performance_modes", []))
+        mode = state.get("performance_mode") or ""
+        self._perf_row.set_visible(bool(modes))
+        if mode in PERFORMANCE_MODES:
+            self._perf_row.set_selected(PERFORMANCE_MODES.index(mode))
+        locked = state.get("super_key_lock", -1)
+        self._super_row.set_visible(bool(state.get("super_key_lock_available")))
+        if locked in (0, 1):
+            self._super_row.set_active(bool(locked))
+        self._performance.set_visible(bool(modes) or bool(state.get("super_key_lock_available")))
 
     def _apply_temperatures(self, temps: dict[str, float]) -> None:
         for name, value in sorted(temps.items()):
@@ -306,6 +339,8 @@ class FansPage(Page):
         self._fixed_row.set_visible(kind == "fixed")
         if kind == "auto":
             self._send("SetFanAuto", None)
+        elif kind == "boost":
+            self._send("SetFanBoost", None)
         elif kind == "fixed":
             self._send(
                 "SetFanFixed", Client.p_percent(int(self._fixed_row.get_value()), self._options())
@@ -317,6 +352,17 @@ class FansPage(Page):
         else:
             self.host.toast("Set a custom curve with: avell-ctl fan curve 45:25 60:40 70:60 80:85")
             self.host.refresh_system()
+
+    def _on_performance(self, *_args: Any) -> None:
+        if self._updating:
+            return
+        mode = PERFORMANCE_MODES[self._perf_row.get_selected()]
+        self._send("SetPerformanceMode", Client.p_str(mode))
+
+    def _on_super_key(self, *_args: Any) -> None:
+        if self._updating:
+            return
+        self._send("SetSuperKeyLock", Client.p_bool(self._super_row.get_active()))
 
     def _on_fixed(self, *_args: Any) -> None:
         if self._updating:

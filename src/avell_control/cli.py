@@ -30,10 +30,13 @@ examples:
 fans and battery (need the qc71_laptop kernel module, package avell-control-dkms):
   avell-ctl fan status                        speeds, temperatures, mode
   avell-ctl fan auto                          firmware control (the default)
+  avell-ctl fan boost                         the firmware's full speed (the fan boost key)
   avell-ctl fan fixed 50 --allow-unverified   both fans at 50 %, 25 to 100
   avell-ctl fan preset quiet --allow-unverified
   avell-ctl fan curve 45:25 60:40 70:60 80:85 --allow-unverified
   avell-ctl fan full-speed-temp 85            100 % at or above 85 C, 70 to 95
+  avell-ctl performance gaming                CPU power limits and fan table: office or gaming
+  avell-ctl superkey lock                     disable the Windows key (unlock to enable it)
   avell-ctl battery limit 80                  stop charging at 80 %, 50 to 100
   avell-ctl battery unmanaged                 leave the charge limit to the firmware
 """
@@ -185,6 +188,7 @@ def build_parser() -> argparse.ArgumentParser:
     fsub = p.add_subparsers(dest="action", required=True, metavar="ACTION")
     fsub.add_parser("status", help="fan speeds, temperatures and the active mode")
     fsub.add_parser("auto", help="hand the fans to the firmware (the default)")
+    fsub.add_parser("boost", help="the firmware's full speed mode, as the fan boost key")
     fsub.add_parser("presets", help="list curve presets")
     allow_help = "allow manual fan control on a model where it is not verified yet"
     pp = fsub.add_parser("fixed", help="both fans at one speed")
@@ -202,6 +206,21 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         help=f"{cooling.FULL_SPEED_TEMP_MIN} to {cooling.FULL_SPEED_TEMP_MAX}",
     )
+
+    p = sub.add_parser("performance", help="performance mode (power limits and fan table)")
+    psub = p.add_subparsers(dest="action", required=True, metavar="ACTION")
+    psub.add_parser("status", help="the active and the stored mode")
+    for name, text in (
+        ("office", "lower CPU power limits, quieter fan table"),
+        ("gaming", "higher CPU power limits"),
+    ):
+        psub.add_parser(name, help=text)
+
+    p = sub.add_parser("superkey", help="lock or unlock the Windows (super) key")
+    ksub = p.add_subparsers(dest="action", required=True, metavar="ACTION")
+    ksub.add_parser("status", help="whether the key is locked")
+    ksub.add_parser("lock", help="disable the key")
+    ksub.add_parser("unlock", help="enable the key")
 
     p = sub.add_parser("battery", help="battery charge limit")
     bsub = p.add_subparsers(dest="action", required=True, metavar="ACTION")
@@ -251,6 +270,9 @@ def _format_cooling(state: dict[str, Any]) -> str:
     elif mode == "curve":
         mode += " " + " ".join(f"{t}:{p}" for t, p in state.get("curve", []))
     enable = {0: "full speed", 1: "manual", 2: "firmware"}.get(state.get("pwm_enable", -1), "?")
+    boost = state.get("fan_boost", -1)
+    if boost == 1 and mode == "auto":
+        mode += " (fan boost on, from the key)"
     lines = [
         f"driver          : {driver}",
         "fan control     : "
@@ -260,6 +282,10 @@ def _format_cooling(state: dict[str, Any]) -> str:
         f"full speed at   : {state.get('full_speed_temp')} C",
         f"fans driven by  : {enable}",
     ]
+    if state.get("performance_mode"):
+        lines.append(f"performance     : {state['performance_mode']}")
+    if state.get("super_key_lock", -1) >= 0:
+        lines.append(f"super key       : {'locked' if state['super_key_lock'] else 'unlocked'}")
     if state.get("target_percent", -1) >= 0:
         forced = " (forced: full speed temperature)" if state.get("forced_full") else ""
         lines.append(f"target          : {state['target_percent']} %{forced}")
@@ -273,7 +299,22 @@ def _format_cooling(state: dict[str, Any]) -> str:
         lines.append(f"{label:<16}: {value:.0f} C")
     if state.get("last_error"):
         lines.append(f"last error      : {state['last_error']}")
+    if state.get("platform_error"):
+        lines.append(f"platform error  : {state['platform_error']}")
     return "\n".join(lines)
+
+
+def _format_performance(state: dict[str, Any]) -> str:
+    if not state.get("performance_modes"):
+        return "performance     : not offered by the driver on this model"
+    stored = state.get("configured_performance_mode") or "unmanaged (the firmware's choice)"
+    return "\n".join(
+        [
+            f"performance     : {state.get('performance_mode') or '?'}",
+            f"stored          : {stored}",
+            f"modes           : {', '.join(state['performance_modes'])}",
+        ]
+    )
 
 
 def _format_battery(state: dict[str, Any]) -> str:
@@ -300,6 +341,8 @@ def _run_fan(args: argparse.Namespace, client: Any) -> None:
         print(_format_cooling(client.get_cooling_state()))
     elif args.action == "auto":
         client.set_fan_auto()
+    elif args.action == "boost":
+        client.set_fan_boost()
     elif args.action == "presets":
         for name in client.list_fan_presets():
             print(name)
@@ -315,6 +358,21 @@ def _run_fan(args: argparse.Namespace, client: Any) -> None:
         client.set_fan_curve(points, options)
     else:
         client.set_full_speed_temperature(args.celsius)
+
+
+def _run_performance(args: argparse.Namespace, client: Any) -> None:
+    if args.action == "status":
+        print(_format_performance(client.get_cooling_state()))
+    else:
+        client.set_performance_mode(args.action)
+
+
+def _run_superkey(args: argparse.Namespace, client: Any) -> None:
+    if args.action == "status":
+        value = client.get_cooling_state().get("super_key_lock", -1)
+        print({1: "locked", 0: "unlocked"}.get(value, "not offered by the driver"))
+    else:
+        client.set_super_key_lock(args.action == "lock")
 
 
 def _run_battery(args: argparse.Namespace, client: Any) -> None:
@@ -369,6 +427,10 @@ def run(args: argparse.Namespace, client: Any) -> int:
         _run_fan(args, client)
     elif cmd == "battery":
         _run_battery(args, client)
+    elif cmd == "performance":
+        _run_performance(args, client)
+    elif cmd == "superkey":
+        _run_superkey(args, client)
     elif cmd == "software-effect":
         if args.action == "start":
             options = dict(args.option)

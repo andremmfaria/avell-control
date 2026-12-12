@@ -57,13 +57,15 @@ The open items and their status are tracked in [todo.md](../todo.md). The script
 
 ## Fans and battery
 
-Status: manual fan control is verified on the A62 / G1555 MUV (hardware test on 2026-12-12, results below), so manual modes need no `--allow-unverified` on this model. The automatic mode, which leaves everything to the firmware, stays the default. The battery charge limit is not available on this BIOS (see the results).
+Status: manual fan control is verified on the A62 / G1555 MUV (hardware test on 2026-12-12, results below), so manual modes need no `--allow-unverified` on this model. The automatic mode, which leaves everything to the firmware, stays the default. The performance mode (office or gaming), fan boost and the Windows key lock work through the fork of the module. The EC has no battery charge limit (see the results).
 
 What is known about this laptop's firmware (BIOS N.1.02, 2019):
 
 - It has the Uniwill WMI interface (`ABBC0F6D` to `ABBC0F72`), which `qc71_laptop` uses.
 - It does not have the `INOU0000` ACPI device that the mainline `uniwill-laptop` driver needs, so that driver cannot bind.
-- Whether the EC reports fan boost support (which decides whether `qc71_laptop` creates the fan control files) and whether the charge limit passes the module's BIOS check are not known yet.
+- The EC reports fan boost and super key lock support (`0x0765` = `0xA0`) and the third fan interface (`0x0782` = `0x1D`), and no charge limit (`0x078E` = 0).
+- The vendor's Windows software for this model is Gaming Center 2.0.1.8 (on Avell's driver page; it has no BIOS). It writes the EC directly through I/O ports `0x68`/`0x6C` and uses the same register map as the module.
+- The only newer firmware found for this board family is XMG's for the XMG CORE 15 M19 (Tongfang GK5CP): BIOS N.1.05 for the GTX 1650 and EC 1.12.62, from October 2019. It is for a sister board whose exact variant may differ from this one (GK5CP5Z), its changelog could not be read, and nothing suggests it adds a charge limit. Cross-flashing Tongfang boards has bricked machines; it is not recommended.
 
 ### Test plan
 
@@ -100,7 +102,24 @@ Tested on 2026-12-12 on the A62 / G1555 MUV (BIOS N.1.02, kernel 7.0.0-48, `qc71
 Other findings:
 
 - Under firmware control the EC does not update the duty registers: `pwm2` keeps the last value written in manual mode. The duty is not reported in automatic mode.
-- The CPU package power limits read PL1 = PL2 = 35 W. The DSDT applies power limits, TCC offset and turbo from the EC through SMI (EC queries `_Q70` to `_Q72`) and caps performance through `_PPC` (`_Q40` to `_Q47`).
+- The CPU package power limits read PL1 = PL2 = 35 W. This is the EC's office mode, which upstream qc71_laptop selected on every return to automatic fan control (see below). The DSDT applies power limits, TCC offset and turbo from the EC through SMI (EC queries `_Q70` to `_Q72`) and caps performance through `_PPC` (`_Q40` to `_Q47`).
+- The key beside the power button is "Turbo Booster" in Avell's manual: it toggles the EC's fan boost (WMI event `0xA7`), not a performance mode.
+
+### Performance mode and other EC features
+
+Tested on 2026-12-12 on the same machine, writing EC registers one at a time through the fork's `ec_read` and `ec_write` files (module parameter `ecwrite=1`), reading the CPU's RAPL limits after each write, and restoring every register afterwards.
+
+| Feature | Result |
+|---|---|
+| Office mode (`0x0751` = `0xA0`) | Works. RAPL PL1/PL2 35/35 W at once. Under a 90 second full load: about 40 W package power, 2.6 GHz, up to 78 °C. |
+| Gaming mode (`0x0751` = `0x00`) | Works. RAPL 50/55 W. Under a 60 second full load: 54.7 W held for the 55 second window, about 3 GHz, up to 84 °C, fans rising to about 5150 rpm. |
+| Custom power limits (`0x0783`, `0x0784`) | Work while the manual bit (`0x0741` bit 0) is set: 45/50 W and 25/25 W were applied as written; 70/80 W became 50/55 W. With the bit clear the EC erases them within seconds. Not exposed in avell-control. |
+| Fan boost (`0x0751` bit 6) | Works. Both fans at about 5500 and 5640 rpm within 3 seconds, `0x0768` bit 2 set; back to the mode's curve when cleared. |
+| Daemon end to end | `performance gaming`, `fan boost`, `fan auto`, a curve preset in either mode: the limits followed the mode every time. A 2 second deep suspend kept the mode. |
+| Charge limit (`0x07B9` = 70) | Not implemented by the EC: still charging after 2 minutes at 84 to 86 %, no "reached" bit. Charging profile (`0x07A6`) had no effect either. |
+| Fan always on, reduced duty cycle (`0x07A3` bits 6 and 5) | No visible effect at 67 °C idle, where the fans never stop anyway. Not exposed. |
+
+Not tested yet, because they need someone at the keyboard: the fan boost key with the fork's module, the Windows key lock (`superkey lock`), Fn lock (`0x074E` bit 4) and the power LED setting (`0x07A5` bits 0 and 1).
 
 ## Related documentation
 

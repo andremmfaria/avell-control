@@ -135,9 +135,15 @@ class FakeSysfs:
         self._count += 1
         return chip
 
-    def add_qc71(self, *, pwm: bool = True) -> None:
+    def add_qc71(self, *, pwm: bool = True, platform: bool = False) -> None:
+        """platform adds the files of the avell-control fork: performance mode, fan boost and
+        super key lock."""
         self.platform.mkdir(parents=True)
         (self.platform / "manual_control").write_text("0\n")
+        if platform:
+            (self.platform / "performance_mode").write_text("office\n")
+            (self.platform / "fan_boost").write_text("0\n")
+            (self.platform / "super_key_lock").write_text("0\n")
         self.fan = self._chip(
             "qc71_laptop.hwmon.fan",
             self.platform / "hwmon",

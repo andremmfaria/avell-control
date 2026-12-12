@@ -15,6 +15,14 @@ Safety rules, also listed in docs/safety.md:
 - When the firmware takes control back (pwm1_enable is no longer 1), manual mode is re-applied.
 - Manual fan modes are refused on models not in VERIFIED_FAN_MODELS unless the caller passes
   allow_unverified, the same way the keyboard treats raindrop.
+
+Platform settings, applied at start, after resume and whenever the module appears again:
+
+- Performance mode ("office" or "gaming"), where the module offers performance_mode. The EC
+  sets the CPU power limits and its own fan table from it (35/35 W and 50/55 W on the A62).
+- Fan boost is the EC's own full speed state, the "boost" fan mode. The fan boost key toggles
+  the same state; in "auto" the daemon leaves the key's choice alone.
+- Super key lock (the Windows key), where the module offers super_key_lock.
 """
 
 from __future__ import annotations
@@ -45,7 +53,8 @@ PWM_ENABLE_MANUAL = 1
 PWM_ENABLE_AUTO = 2
 PWM_MAX = 255
 
-MODES = ("auto", "fixed", "curve")
+MODES = ("auto", "boost", "fixed", "curve")
+PERFORMANCE_MODES = ("office", "gaming")
 # TUXEDO's driver refuses fan-on speeds under 25 %: lower values stall or fail to spin up.
 MIN_PERCENT = 25
 MAX_PERCENT = 100
@@ -128,6 +137,14 @@ def parse_curve_text(text: str) -> list[tuple[int, int]]:
     return norm_curve(points)
 
 
+def norm_performance_mode(value: Any) -> str:
+    if value not in PERFORMANCE_MODES:
+        raise InvalidArgument(
+            f"unknown performance mode {value!r}; use one of {', '.join(PERFORMANCE_MODES)}"
+        )
+    return str(value)
+
+
 def curve_percent(points: list[tuple[int, int]], temp: float) -> int:
     """Fan percent at `temp` by linear interpolation; flat outside the points."""
     if temp <= points[0][0]:
@@ -155,6 +172,8 @@ class CoolingConfig:
     full_speed_temp: int = DEFAULT_FULL_SPEED_TEMP
     allow_unverified: bool = False
     charge_limit: int | None = None
+    performance_mode: str | None = None  # None: leave the firmware's mode as it is
+    super_key_lock: bool | None = None  # None: leave the firmware's setting as it is
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -164,6 +183,8 @@ class CoolingConfig:
             "full_speed_temp": self.full_speed_temp,
             "allow_unverified": self.allow_unverified,
             "charge_limit": self.charge_limit,
+            "performance_mode": self.performance_mode,
+            "super_key_lock": self.super_key_lock,
         }
 
     @classmethod
@@ -179,6 +200,12 @@ class CoolingConfig:
         limit = data.get("charge_limit")
         if limit is not None:
             limit = check_range("charge limit", limit, CHARGE_LIMIT_MIN, CHARGE_LIMIT_MAX)
+        performance = data.get("performance_mode")
+        if performance is not None:
+            performance = norm_performance_mode(performance)
+        super_key = data.get("super_key_lock")
+        if super_key is not None and not isinstance(super_key, bool):
+            raise InvalidArgument("super_key_lock must be a boolean")
         return cls(
             mode=mode,
             fixed_percent=norm_percent(
@@ -193,6 +220,8 @@ class CoolingConfig:
             ),
             allow_unverified=allow,
             charge_limit=limit,
+            performance_mode=performance,
+            super_key_lock=super_key,
         )
 
 
@@ -234,6 +263,24 @@ class Discovered:
     def can_control_fans(self) -> bool:
         return self.pwm_hwmon is not None
 
+    def _platform_file(self, name: str) -> Path | None:
+        if self.platform is None:
+            return None
+        path = self.platform / name
+        return path if path.exists() else None
+
+    @property
+    def performance_mode_file(self) -> Path | None:
+        return self._platform_file("performance_mode")
+
+    @property
+    def fan_boost_file(self) -> Path | None:
+        return self._platform_file("fan_boost")
+
+    @property
+    def super_key_lock_file(self) -> Path | None:
+        return self._platform_file("super_key_lock")
+
     @property
     def charge_limit_file(self) -> Path | None:
         if self.battery is None:
@@ -258,6 +305,10 @@ def _read_int(path: Path) -> int:
 
 
 def _write(path: Path, value: int) -> None:
+    _write_text(path, str(value))
+
+
+def _write_text(path: Path, value: str) -> None:
     try:
         path.write_text(f"{value}\n")
     except PermissionError as exc:
@@ -280,6 +331,12 @@ class Hardware(Protocol):
     def charge_limit(self, found: Discovered) -> int | None: ...
     def set_charge_limit(self, found: Discovered, value: int) -> None: ...
     def battery_status(self, found: Discovered) -> tuple[int | None, str]: ...
+    def performance_mode(self, found: Discovered) -> str | None: ...
+    def set_performance_mode(self, found: Discovered, mode: str) -> None: ...
+    def fan_boost(self, found: Discovered) -> bool | None: ...
+    def set_fan_boost(self, found: Discovered, on: bool) -> None: ...
+    def super_key_lock(self, found: Discovered) -> bool | None: ...
+    def set_super_key_lock(self, found: Discovered, locked: bool) -> None: ...
 
 
 class SysfsHardware:
@@ -400,6 +457,36 @@ class SysfsHardware:
             raise HardwareError("the loaded driver offers no battery charge limit on this model")
         _write(path, value)
 
+    def performance_mode(self, found: Discovered) -> str | None:
+        path = found.performance_mode_file
+        return None if path is None else _read_text(path)
+
+    def set_performance_mode(self, found: Discovered, mode: str) -> None:
+        path = found.performance_mode_file
+        if path is None:
+            raise HardwareError("the loaded driver offers no performance mode on this model")
+        _write_text(path, mode)
+
+    def fan_boost(self, found: Discovered) -> bool | None:
+        path = found.fan_boost_file
+        return None if path is None else _read_int(path) != 0
+
+    def set_fan_boost(self, found: Discovered, on: bool) -> None:
+        path = found.fan_boost_file
+        if path is None:
+            raise HardwareError("the loaded driver offers no fan boost on this model")
+        _write(path, int(on))
+
+    def super_key_lock(self, found: Discovered) -> bool | None:
+        path = found.super_key_lock_file
+        return None if path is None else _read_int(path) != 0
+
+    def set_super_key_lock(self, found: Discovered, locked: bool) -> None:
+        path = found.super_key_lock_file
+        if path is None:
+            raise HardwareError("the loaded driver offers no super key lock on this model")
+        _write(path, int(locked))
+
     def battery_status(self, found: Discovered) -> tuple[int | None, str]:
         if found.battery is None:
             return (None, "")
@@ -435,6 +522,7 @@ class CoolingController:
         self.listeners: list[Callable[[], None]] = []
         self.fan_error = ""
         self.battery_error = ""
+        self.platform_error = ""
         self.manual_active = False
         self.target_percent: int | None = None
         self.forced_full = False
@@ -456,10 +544,13 @@ class CoolingController:
         self.found = self.hardware.discover()
         if self.found.driver and (announce or self.found.driver != previous):
             log.info(
-                "fan driver %s (fan control %s, charge limit %s)",
+                "fan driver %s (fan control %s, charge limit %s, performance mode %s, "
+                "fan boost %s)",
                 self.found.driver,
                 "available" if self.found.can_control_fans else "not offered",
                 "available" if self.found.charge_limit_file else "not offered",
+                "available" if self.found.performance_mode_file else "not offered",
+                "available" if self.found.fan_boost_file else "not offered",
             )
 
     def shutdown(self) -> None:
@@ -499,6 +590,7 @@ class CoolingController:
             return
         self._cancel_timers()
         self._apply_charge_limit()
+        self._apply_platform()
         self._apply_fans()
         if not self.found.driver:
             # The module may load after the daemon starts, even in auto mode, where the status
@@ -525,12 +617,51 @@ class CoolingController:
             self.battery_error = str(exc)
             self._log_once("battery", f"charge limit not applied: {exc}")
 
+    def _apply_platform(self) -> None:
+        """Performance mode and super key lock, when set and offered by the driver."""
+        self.platform_error = ""
+        if not self.found.driver:
+            return
+        errors = []
+        mode = self.config.performance_mode
+        if mode is not None:
+            try:
+                if self.hardware.performance_mode(self.found) != mode:
+                    self.hardware.set_performance_mode(self.found, mode)
+            except HardwareError as exc:
+                errors.append(f"performance mode not applied: {exc}")
+        locked = self.config.super_key_lock
+        if locked is not None:
+            try:
+                if self.hardware.super_key_lock(self.found) != locked:
+                    self.hardware.set_super_key_lock(self.found, locked)
+            except HardwareError as exc:
+                errors.append(f"super key lock not applied: {exc}")
+        if errors:
+            self.platform_error = "; ".join(errors)
+            self._log_once("platform", self.platform_error)
+        else:
+            self._last_logged.pop("platform", None)
+
     def _apply_fans(self) -> None:
         self.fan_error = ""
         self.target_percent = None
         self.forced_full = False
         if self.config.mode == "auto":
             self._release_fans()
+            return
+        if self.config.mode == "boost":
+            self._release_fans()
+            if not self.found.driver:
+                self.fan_error = "the qc71_laptop kernel module is not loaded"
+                return
+            try:
+                if not self.hardware.fan_boost(self.found):
+                    self.hardware.set_fan_boost(self.found, True)
+                self._last_logged.pop("fans", None)
+            except HardwareError as exc:
+                self.fan_error = str(exc)
+                self._log_once("fans", f"fan boost not applied: {exc}")
             return
         if not self.found.driver:
             self.fan_error = "the qc71_laptop kernel module is not loaded"
@@ -667,6 +798,32 @@ class CoolingController:
     def set_auto(self) -> None:
         self.config.mode = "auto"
         self._commit()
+        # Choosing automatic ends fan boost too, whether the boost mode or the key started it.
+        with contextlib.suppress(HardwareError):
+            if self.hardware.fan_boost(self.found):
+                self.hardware.set_fan_boost(self.found, False)
+                self._notify()
+
+    def set_boost(self) -> None:
+        if not self.found.fan_boost_file:
+            raise InvalidArgument("the loaded driver offers no fan boost on this model")
+        self.config.mode = "boost"
+        self._commit()
+
+    def set_performance_mode(self, mode: str) -> None:
+        value = norm_performance_mode(mode)
+        if not self.found.performance_mode_file:
+            raise InvalidArgument("the loaded driver offers no performance mode on this model")
+        self.config.performance_mode = value
+        self._commit()
+
+    def set_super_key_lock(self, locked: bool) -> None:
+        if not isinstance(locked, bool):
+            raise InvalidArgument("super key lock must be true or false")
+        if not self.found.super_key_lock_file:
+            raise InvalidArgument("the loaded driver offers no super key lock on this model")
+        self.config.super_key_lock = locked
+        self._commit()
 
     def set_fixed(self, percent: int, options: dict[str, Any]) -> None:
         allow = self._allow(options)
@@ -741,7 +898,29 @@ class CoolingController:
             ),
             "temperatures": self.hardware.temperatures(found),
             "last_error": self.fan_error,
+            "fan_boost_available": found.fan_boost_file is not None,
+            "fan_boost": self._read_bool(self.hardware.fan_boost),
+            "performance_modes": list(PERFORMANCE_MODES) if found.performance_mode_file else [],
+            "performance_mode": self._read_str(self.hardware.performance_mode),
+            "configured_performance_mode": self.config.performance_mode or "",
+            "super_key_lock_available": found.super_key_lock_file is not None,
+            "super_key_lock": self._read_bool(self.hardware.super_key_lock),
+            "platform_error": self.platform_error,
         }
+
+    def _read_bool(self, read: Callable[[Discovered], bool | None]) -> int:
+        """-1 when unknown, else 0 or 1 (D-Bus has no optional booleans)."""
+        try:
+            value = read(self.found)
+        except HardwareError:
+            return -1
+        return -1 if value is None else int(value)
+
+    def _read_str(self, read: Callable[[Discovered], str | None]) -> str:
+        try:
+            return read(self.found) or ""
+        except HardwareError:
+            return ""
 
     def battery_snapshot(self) -> dict[str, Any]:
         found = self.found

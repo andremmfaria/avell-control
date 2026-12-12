@@ -40,6 +40,14 @@ COOLING = {
     "fan_percent": [30, 30],
     "temperatures": {"cpu": 71.0, "fan1_temp": 55.0, "fan2_temp": 50.0},
     "last_error": "",
+    "fan_boost_available": True,
+    "fan_boost": 0,
+    "performance_modes": ["office", "gaming"],
+    "performance_mode": "office",
+    "configured_performance_mode": "",
+    "super_key_lock_available": True,
+    "super_key_lock": 0,
+    "platform_error": "",
 }
 BATTERY = {
     "present": True,
@@ -102,6 +110,12 @@ class FakeBackend:
             self.cooling["full_speed_temp"] = args[0]
         elif method == "SetChargeLimit":
             self.battery["configured_limit"] = args[0]
+        elif method == "SetFanBoost":
+            self.cooling.update(mode="boost", fan_boost=1)
+        elif method == "SetPerformanceMode":
+            self.cooling["performance_mode"] = args[0]
+        elif method == "SetSuperKeyLock":
+            self.cooling["super_key_lock"] = int(args[0])
         if method.startswith("SetFan") and args and len(args) > 1:
             self.cooling["allow_unverified"] = bool(args[-1].get("allow_unverified"))
 
@@ -208,7 +222,7 @@ def test_overview_tiles_and_links(win: tuple[MainWindow, FakeBackend]) -> None:
     assert overview.fan_tiles[0].value.get_label() == "2600 rpm"
     assert overview.fan_tiles[1].detail.get_label() == "30 % duty"
     assert overview.battery_tile.value.get_label() == "76 %"
-    assert overview.fans_row.get_subtitle() == "Automatic (firmware)"
+    assert overview.fans_row.get_subtitle() == "Automatic (firmware), office mode"
     assert overview.battery_row.get_subtitle() == "No charge limit"
     assert overview.keyboard_row.get_subtitle() == "Brightness 20, static colours"
     assert window._window_title.get_subtitle() == "Avell G1555 MUV / A62 MUV"
@@ -228,6 +242,12 @@ def test_overview_without_driver(win: tuple[MainWindow, FakeBackend]) -> None:
 
 
 # --- fans page -----------------------------------------------------------------------------
+def mode_index(kind: str, name: str = "") -> int:
+    return next(
+        i for i, (k, n, _label) in enumerate(system_pages.FAN_MODES) if k == kind and n == name
+    )
+
+
 def test_fans_page_shows_state(win: tuple[MainWindow, FakeBackend]) -> None:
     window, _backend = win
     fans = window.fans
@@ -242,7 +262,7 @@ def test_fans_fixed_mode_sends_percent_and_allow(win: tuple[MainWindow, FakeBack
     window, backend = win
     fans = window.fans
     fans._allow_row.set_active(True)
-    fans._mode_row.set_selected(1)  # fixed
+    fans._mode_row.set_selected(mode_index("fixed"))
     assert backend.sent("SetFanFixed") == [(50, {"allow_unverified": True})]
     assert backend.interfaces["SetFanFixed"] == dbus_api.COOLING_INTERFACE
     assert fans._fixed_row.get_visible()
@@ -250,10 +270,12 @@ def test_fans_fixed_mode_sends_percent_and_allow(win: tuple[MainWindow, FakeBack
 
 def test_fans_preset_and_auto(win: tuple[MainWindow, FakeBackend]) -> None:
     window, backend = win
-    window.fans._mode_row.set_selected(3)  # balanced
+    window.fans._mode_row.set_selected(mode_index("preset", "balanced"))
     assert backend.sent("SetFanPreset") == [("balanced", {"allow_unverified": False})]
-    window.fans._mode_row.set_selected(0)
+    window.fans._mode_row.set_selected(mode_index("auto"))
     assert backend.sent("SetFanAuto") == [None]
+    window.fans._mode_row.set_selected(mode_index("boost"))
+    assert backend.sent("SetFanBoost") == [None]
 
 
 def test_fans_state_selects_matching_preset(win: tuple[MainWindow, FakeBackend]) -> None:
@@ -313,3 +335,24 @@ def test_battery_limit_not_offered(win: tuple[MainWindow, FakeBackend]) -> None:
     window.refresh_system()
     assert not window.battery._limit_group.get_sensitive()
     assert window.battery._error_row.get_visible()
+
+
+def test_performance_group(win: tuple[MainWindow, FakeBackend]) -> None:
+    window, backend = win
+    fans = window.fans
+    assert fans._performance.get_visible()
+    assert fans._perf_row.get_selected() == 0  # office
+    assert window.overview.fans_row.get_subtitle() == "Automatic (firmware), office mode"
+    fans._perf_row.set_selected(1)
+    assert backend.sent("SetPerformanceMode") == [("gaming",)]
+    fans._super_row.set_active(True)
+    assert backend.sent("SetSuperKeyLock") == [(True,)]
+
+
+def test_performance_group_hidden_without_support(win: tuple[MainWindow, FakeBackend]) -> None:
+    window, backend = win
+    backend.cooling.update(
+        performance_modes=[], performance_mode="", super_key_lock_available=False
+    )
+    window.refresh_system()
+    assert not window.fans._performance.get_visible()

@@ -246,6 +246,15 @@ class Client:
     def set_fan_auto(self) -> None:
         self._cooling("SetFanAuto")
 
+    def set_fan_boost(self) -> None:
+        self._cooling("SetFanBoost")
+
+    def set_performance_mode(self, mode: str) -> None:
+        self._cooling("SetPerformanceMode", self.p_str(mode))
+
+    def set_super_key_lock(self, locked: bool) -> None:
+        self._cooling("SetSuperKeyLock", self.p_bool(locked))
+
     def set_fan_fixed(self, percent: int, options: dict[str, Any] | None = None) -> None:
         self._cooling("SetFanFixed", self.p_percent(percent, options))
 

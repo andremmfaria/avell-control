@@ -93,7 +93,8 @@ Fan control needs the `qc71_laptop` kernel module (package `avell-control-dkms`,
 | Command | What it does |
 |---|---|
 | `fan status` | Driver and model, mode, full speed temperature, who drives the fans, the current target, each fan's speed and, in a manual mode, its duty (the firmware does not keep the duty current under automatic control), every temperature, and the last error |
-| `fan auto` | Hands the fans to the firmware. This is the default and touches nothing |
+| `fan auto` | Hands the fans to the firmware. This is the default. It also ends fan boost |
+| `fan boost` | The firmware's own full speed mode (about 5500 rpm on the A62), the same state the fan boost key beside the power button toggles |
 | `fan fixed PERCENT` | Both fans at one speed, 25 to 100 |
 | `fan preset NAME` | One of the preset curves: `quiet`, `balanced`, `performance` |
 | `fan curve TEMP:PERCENT ...` | Your own curve of 2 to 8 points |
@@ -127,6 +128,24 @@ avell-ctl fan auto
 
 Settings are stored in `/var/lib/avell-control/cooling.json` and re-applied at start and after resume.
 
+In `auto` the fan boost key keeps working: the firmware runs the fans at full speed until you press it again, and `fan status` shows "fan boost on, from the key". `fan auto` ends it.
+
+## Performance mode and the Windows key
+
+These need the module from the `avell-control-dkms` package (its `performance_mode`, `fan_boost` and `super_key_lock` files).
+
+| Command | What it does |
+|---|---|
+| `performance status` | The active mode, the stored one and the modes the firmware offers |
+| `performance office` | Lower CPU power limits and the firmware's quieter fan table (35/35 W on the A62) |
+| `performance gaming` | Higher CPU power limits (50/55 W on the A62) |
+| `superkey lock` / `superkey unlock` | Disables or enables the Windows (super) key |
+| `superkey status` | Whether the key is locked |
+
+The firmware sets the power limits itself; the mode only chooses between its two settings. The mode holds in every fan mode: with a manual fan speed or curve, office mode still keeps the CPU at the office limits. Both settings are stored and re-applied at start and after resume, because the firmware starts in its own default mode (office on the A62). Until you choose one, the daemon leaves the firmware's mode alone.
+
+Measured on the A62 under a full load on all threads: gaming held 55 W for the 55 second window at up to 84 °C, office about 40 W at 2.6 GHz.
+
 ## Battery
 
 | Command | What it does |
@@ -135,7 +154,7 @@ Settings are stored in `/var/lib/avell-control/cooling.json` and re-applied at s
 | `battery limit PERCENT` | Stops charging at 50 to 100 % |
 | `battery unmanaged` | Stops managing the limit and leaves the firmware's current value alone |
 
-Keeping the battery below full most of the time slows its wear; 80 % is a common choice for a laptop that stays plugged in. The limit is stored and re-applied at every start, because the firmware may forget it. Whether the driver offers it depends on the firmware (see [embedded-controller.md](embedded-controller.md)).
+Keeping the battery below full most of the time slows its wear; 80 % is a common choice for a laptop that stays plugged in. The limit is stored and re-applied at every start, because the firmware may forget it. Whether the driver offers it depends on the firmware (see [embedded-controller.md](embedded-controller.md)). The A62's firmware (BIOS N.1.02) has no charge limit at all: writing the register had no effect in a test (see [hardware.md](hardware.md)).
 
 ## The app
 
@@ -143,7 +162,7 @@ Start `avell-control-gui` from the application menu (Avell Control) or a termina
 
 - **Overview.** Tiles for the CPU temperature, both fans and the battery, refreshed every 2 seconds. Temperatures are green, yellow from 65 °C and red from 85 °C. Below, one row per settings page with a summary; click it to open the page.
 - **Keyboard.** A keyboard outline with four bands: click a band to select that zone, then use the colour button. The Flash button blinks the selected zone. Then the backlight switch and brightness, the keyboard effect and its speed, the software effect with Start and Stop, and the profiles.
-- **Fans.** The driver and model, each fan's speed and duty, every temperature, and the controls: the mode (automatic, fixed speed, a preset curve, or a custom curve set with the CLI), the fixed speed, the full speed temperature, the current target and the last problem. On a model that is not verified (any but the A62 / G1555 MUV), the "Allow manual fan control" switch has to be on before a manual mode is accepted.
+- **Fans.** The driver and model, each fan's speed and duty, the performance mode (office or gaming) and the Windows key lock, every temperature, and the controls: the mode (automatic, full speed through fan boost, fixed speed, a preset curve, or a custom curve set with the CLI), the fixed speed, the full speed temperature, the current target and the last problem. On a model that is not verified (any but the A62 / G1555 MUV), the "Allow manual fan control" switch has to be on before a manual mode is accepted.
 - **Battery.** The charge and status, and the charge limit: a switch and the percentage.
 
 A banner shows when the daemon is not running (see [troubleshooting.md](troubleshooting.md)). The app has no controls for the keyboard effect palette or direction, or for editing a curve point by point; use the CLI for those.

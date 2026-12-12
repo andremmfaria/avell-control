@@ -149,6 +149,9 @@ class Service:
         }
         fans: dict[str, Callable[..., GLib.Variant | None]] = {
             "SetFanAuto": cooling.set_auto,
+            "SetFanBoost": cooling.set_boost,
+            "SetPerformanceMode": cooling.set_performance_mode,
+            "SetSuperKeyLock": cooling.set_super_key_lock,
             "SetFanFixed": cooling.set_fixed,
             "SetFanCurve": lambda points, options: cooling.set_curve(
                 [tuple(p) for p in points], options

@@ -2,8 +2,9 @@
 # /usr/lib/avell-control/sysfs-helper: the root side of fan and battery control. It never sets a
 # fan speed; the unprivileged daemon does that through the files it is given here.
 #   access   give the avell-control group write access (0664) to the few sysfs files the daemon
-#            drives: pwm1_enable, pwm1, pwm2 (qc71 pwm hwmon chip), manual_control (qc71
-#            platform device) and charge_control_end_threshold (batteries).
+#            drives: pwm1_enable, pwm1, pwm2 (qc71 pwm hwmon chip), manual_control,
+#            performance_mode, fan_boost and super_key_lock (qc71 platform device) and
+#            charge_control_end_threshold (batteries).
 #   release  hand the fans back to the firmware if the daemon left them in manual mode.
 # Run by udev (99-avell-control.rules) when the qc71_laptop devices appear, and by
 # avell-ctld.service: "access" before the daemon starts, "release" after it stops, however it
@@ -38,7 +39,8 @@ access)
     if dir=$(pwm_dir); then
         grant "$dir/pwm1_enable" "$dir/pwm1" "$dir/pwm2"
     fi
-    grant "$platform/manual_control"
+    grant "$platform/manual_control" "$platform/performance_mode" "$platform/fan_boost" \
+        "$platform/super_key_lock"
     for battery in "$sys"/class/power_supply/BAT*; do
         grant "$battery/charge_control_end_threshold"
     done

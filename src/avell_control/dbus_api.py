@@ -89,6 +89,7 @@ INTERFACE_XML = """<node>
   </interface>
   <interface name="io.github.andremmfaria.AvellControl.Cooling1">
     <method name="SetFanAuto"/>
+    <method name="SetFanBoost"/>
     <method name="SetFanFixed">
       <arg type="u" name="percent" direction="in"/>
       <arg type="a{sv}" name="options" direction="in"/>
@@ -109,6 +110,12 @@ INTERFACE_XML = """<node>
     </method>
     <method name="GetCoolingState">
       <arg type="a{sv}" name="state" direction="out"/>
+    </method>
+    <method name="SetPerformanceMode">
+      <arg type="s" name="mode" direction="in"/>
+    </method>
+    <method name="SetSuperKeyLock">
+      <arg type="b" name="locked" direction="in"/>
     </method>
     <signal name="Changed"/>
   </interface>
