@@ -46,6 +46,10 @@ contents:
     dst: /usr/src/qc71_laptop-avell/dkms.conf
     file_info:
       mode: 0644
+  - src: deploy/dkms/avell-control-enroll-key
+    dst: /usr/sbin/avell-control-enroll-key
+    file_info:
+      mode: 0755
   - src: deploy/dkms/avell-control-dkms.modprobe
     dst: /usr/lib/modprobe.d/avell-control-dkms.conf
     file_info:

@@ -27,7 +27,7 @@ fi
 if command -v mokutil >/dev/null 2>&1 && mokutil --sb-state 2>/dev/null | grep -q enabled; then
     if [ -f /var/lib/dkms/mok.pub ] && mokutil --test-key /var/lib/dkms/mok.pub 2>/dev/null | grep -q 'not enrolled'; then
         echo "avell-control-dkms: Secure Boot is on and the DKMS signing key is not enrolled yet." >&2
-        echo "avell-control-dkms: run 'sudo mokutil --import /var/lib/dkms/mok.pub', reboot, and choose Enroll MOK." >&2
+        echo "avell-control-dkms: run 'sudo avell-control-enroll-key' in a terminal, then reboot and choose Enroll MOK." >&2
     fi
 fi
 exit 0

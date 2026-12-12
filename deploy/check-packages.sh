@@ -56,6 +56,7 @@ src_dir=usr/src/qc71_laptop-avell
 for file in dkms.conf Makefile main.c ec.c ec.h fan.c hwmon_pwm.c battery.c; do
     need "dkms deb ships $file" "$dkms_contents" "^-rw-r--r-- .* \\./$src_dir/${file//./\\.}\$"
 done
+need "dkms deb ships avell-control-enroll-key executable" "$dkms_contents" '^-rwxr-xr-x .* \./usr/sbin/avell-control-enroll-key$'
 need "dkms deb ships the modprobe blacklist" "$dkms_contents" '\./usr/lib/modprobe\.d/avell-control-dkms\.conf$'
 need "dkms deb ships the GPL as copyright" "$dkms_contents" '\./usr/share/doc/avell-control-dkms/copyright$'
 need "dkms deb is arch all" "$(dpkg-deb -f "$dkms_deb" Architecture)" '^all$'
