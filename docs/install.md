@@ -103,7 +103,9 @@ Keyboard changes need no password in an active local session.
 
 Running from a checkout is meant for development and does not need root: start the daemon on a private session bus without polkit, optionally against a fake sysfs tree, then point the CLI at it. The steps are in [development.md](development.md). The kernel module builds from `kmod/` with `make`.
 
-A system wide install from source is not documented or tested. The files the packages install and their destinations are listed in `nfpm.yaml` and `nfpm-dkms.yaml`; the udev rule header notes that from source it is copied to `/etc/udev/rules.d/`. The user `avell-control`, the D-Bus policy and the polkit actions (including their owner annotation, see [troubleshooting.md](troubleshooting.md)) must all be in place for the daemon to work as a system service.
+To install on your own machine from a checkout, `deploy/install-from-checkout.sh` does the whole sequence as your user (with sudo where needed): with Secure Boot on and the DKMS key not enrolled, it runs `avell-control-enroll-key` and stops for the reboot; run it again afterwards and it builds both packages from the committed files (`git archive` of `HEAD`, with nfpm from `mise.toml`), installs them with apt or dnf, loads the module and shows `avell-ctl fan status` and `battery status`.
+
+Installing the files by hand, without packages, is not documented or tested. The files the packages install and their destinations are listed in `nfpm.yaml` and `nfpm-dkms.yaml`; the udev rule header notes that from source it is copied to `/etc/udev/rules.d/`. The user `avell-control`, the D-Bus policy and the polkit actions (including their owner annotation, see [troubleshooting.md](troubleshooting.md)) must all be in place for the daemon to work as a system service.
 
 ## Uninstalling
 

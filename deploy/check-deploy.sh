@@ -19,7 +19,7 @@ run() { # run <label> <command...>
     if "$@" >/dev/null 2>&1; then ok "$label"; else bad "$label"; fi
 }
 
-scripts=("$here"/bin/* "$here"/libexec/* "$here"/scripts/*.sh "$here"/dkms/scripts/*.sh "$here"/dkms/avell-control-enroll-key "$here"/check-deploy.sh "$here"/check-packages.sh "$here"/render-icons.sh)
+scripts=("$here"/bin/* "$here"/libexec/* "$here"/scripts/*.sh "$here"/dkms/scripts/*.sh "$here"/dkms/avell-control-enroll-key "$here"/check-deploy.sh "$here"/check-packages.sh "$here"/render-icons.sh "$here"/install-from-checkout.sh)
 for script in "${scripts[@]}"; do
     run "$(basename "$script") passes sh -n" bash -n "$script"
 done
