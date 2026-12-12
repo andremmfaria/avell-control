@@ -1,52 +1,46 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
   <title>Avell Control</title>
+  <!-- An open laptop: a temperature gauge on the screen, the four lit keyboard zones on the base. -->
   <defs>
     <linearGradient id="slab" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#3a3d50"/>
       <stop offset="1" stop-color="#1b1c27"/>
     </linearGradient>
-    <linearGradient id="z1" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ff9ccb"/>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d1f2c"/>
+      <stop offset="1" stop-color="#0f1017"/>
+    </linearGradient>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8d92ad"/>
+      <stop offset="1" stop-color="#4b4f66"/>
+    </linearGradient>
+    <linearGradient id="dial" gradientUnits="userSpaceOnUse" x1="47" y1="0" x2="81" y2="0">
+      <stop offset="0" stop-color="#14c98a"/>
+      <stop offset="0.5" stop-color="#ffb020"/>
       <stop offset="1" stop-color="#f0245f"/>
     </linearGradient>
-    <linearGradient id="z2" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffe08a"/>
-      <stop offset="1" stop-color="#ff8a1f"/>
-    </linearGradient>
-    <linearGradient id="z3" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#a6ffd0"/>
-      <stop offset="1" stop-color="#14c98a"/>
-    </linearGradient>
-    <linearGradient id="z4" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#a5d6ff"/>
-      <stop offset="1" stop-color="#4a5cff"/>
-    </linearGradient>
-    <radialGradient id="g1">
-      <stop offset="0" stop-color="#f0245f" stop-opacity="0.75"/>
-      <stop offset="1" stop-color="#f0245f" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="g2">
-      <stop offset="0" stop-color="#ff8a1f" stop-opacity="0.75"/>
-      <stop offset="1" stop-color="#ff8a1f" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="g3">
-      <stop offset="0" stop-color="#14c98a" stop-opacity="0.75"/>
-      <stop offset="1" stop-color="#14c98a" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="g4">
-      <stop offset="0" stop-color="#4a5cff" stop-opacity="0.8"/>
-      <stop offset="1" stop-color="#4a5cff" stop-opacity="0"/>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect x="6" y="6" width="116" height="116" rx="26" fill="url(#slab)"/>
   <rect x="6.5" y="6.5" width="115" height="115" rx="25.5" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.28"/>
-  <ellipse cx="26" cy="55" rx="19" ry="38" fill="url(#g1)"/>
-  <ellipse cx="51" cy="55" rx="19" ry="38" fill="url(#g2)"/>
-  <ellipse cx="77" cy="55" rx="19" ry="38" fill="url(#g3)"/>
-  <ellipse cx="102" cy="55" rx="19" ry="38" fill="url(#g4)"/>
-  <rect x="19" y="28" width="14" height="54" rx="7" fill="url(#z1)"/>
-  <rect x="44" y="28" width="14" height="54" rx="7" fill="url(#z2)"/>
-  <rect x="70" y="28" width="14" height="54" rx="7" fill="url(#z3)"/>
-  <rect x="95" y="28" width="14" height="54" rx="7" fill="url(#z4)"/>
-  <rect x="19" y="94" width="90" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.38"/>
+  <!-- screen -->
+  <rect x="25" y="24" width="78" height="54" rx="7" fill="#c9cde0"/>
+  <rect x="29" y="28" width="70" height="46" rx="4" fill="url(#screen)"/>
+  <!-- gauge: cool to hot, with the needle in the warm half -->
+  <path d="M51,66.9 A17,17 0 1 1 77,66.9" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="5" stroke-linecap="round"/>
+  <path d="M51,66.9 A17,17 0 1 1 74.9,43" fill="none" stroke="url(#dial)" stroke-width="5" stroke-linecap="round"/>
+  <path d="M64,56 L72.7,45.6" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="64" cy="56" r="3.5" fill="#ffffff"/>
+  <!-- base, seen slightly from above -->
+  <path d="M22,81 H106 L117,97 Q119,101 114,101 H14 Q9,101 11,97 Z" fill="url(#base)"/>
+  <ellipse cx="64" cy="88" rx="44" ry="10" fill="url(#glow)"/>
+  <!-- the four keyboard zones -->
+  <path d="M26,84 H46 L45,93 H22 Z" fill="#f0245f"/>
+  <path d="M48,84 H63 L63,93 H47 Z" fill="#ff8a1f"/>
+  <path d="M65,84 H80 L81,93 H65 Z" fill="#14c98a"/>
+  <path d="M82,84 H102 L106,93 H83 Z" fill="#4a5cff"/>
+  <rect x="52" y="95.5" width="24" height="3" rx="1.5" fill="#2c2f40"/>
 </svg>

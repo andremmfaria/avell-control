@@ -90,7 +90,7 @@ Releasing: change `version` in `pyproject.toml` and push to main. Tag Release cr
 
 ## Icons
 
-The master icon is `deploy/io.github.andremmfaria.AvellControl.svg`. The PNGs from 16 to 512 pixels in `deploy/icons/` are generated from it with `deploy/render-icons.sh <python>`, where the interpreter can import cairosvg, and are committed. cairosvg is not a project dependency; install it into a throwaway virtual environment, as the script header describes. `nfpm.yaml` installs the SVG and the PNGs into the hicolor theme.
+The master icon is `deploy/io.github.andremmfaria.AvellControl.svg`. It shows an open laptop: a temperature gauge running from cool green to hot red on the screen, and the four keyboard zone colours on the base. The PNGs from 16 to 512 pixels in `deploy/icons/` are generated from it with `deploy/render-icons.sh`, which uses librsvg through PyGObject (packages `gir1.2-rsvg-2.0` and `python3-gi`, nothing to install with pip), and are committed. Run it again after any change to the SVG. `nfpm.yaml` installs the SVG and the PNGs into the hicolor theme.
 
 ## Related documentation
 
