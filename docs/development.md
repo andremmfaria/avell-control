@@ -15,7 +15,7 @@ The open items and roadmap are in [todo.md](../todo.md). Install and runtime det
 | `src/avell_control/dbus_api.py`, `dbus_service.py`, `daemon.py` | The D-Bus contract, the service and the `avell-ctld` entry point |
 | `src/avell_control/dbus_client.py`, `cli.py` | The shared D-Bus client and `avell-ctl` |
 | `src/avell_control/gui/` | `avell-control-gui`: `window.py` (sidebar and page switching, daemon traffic), `keyboard_page.py`, `system_pages.py` (Overview, Fans, Battery), `common.py` (protocols, CSS, page base) |
-| `kmod/` | The `qc71_laptop` kernel module (GPL-2.0), a git submodule: the fork `andremmfaria/qc71_laptop`, branch `avell-control`, which is upstream plus one build fix |
+| `kmod/` | The `qc71_laptop` kernel module (GPL-2.0), a git submodule: the fork `andremmfaria/qc71_laptop`, branch `avell-control`, which is upstream plus one build fix and the read only EC view (`ecdump`) |
 | `deploy/` | Launchers, `libexec/sysfs-helper`, systemd unit, udev rule, sysusers file, D-Bus and polkit files, desktop entry, icons, maintainer scripts, the DKMS package's files in `dkms/`, and the deploy checks |
 | `docs/` | This documentation |
 | `tests/` | The test suite; `tests/hardware/` holds the interactive hardware test |

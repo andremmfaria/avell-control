@@ -13,7 +13,7 @@ avell-ctld (unprivileged)  ->  sysfs files  ->  qc71_laptop  ->  ACPI WMI method
 - The mainline `uniwill-laptop` driver supports similar machines but needs an ACPI device (`INOU0000`) that this firmware does not have, so it cannot bind here. The DKMS package blacklists it so that the two never compete. On a machine where only `uniwill-laptop` loads, avell-control shows fan speeds read only.
 - Kernel lockdown under Secure Boot blocks the other ways into the EC (`ec_sys` writes, `/dev/port`), so a signed module is the only route. See [install.md](install.md) for enrolling the DKMS signing key.
 
-The module is upstream's code, included as a git submodule in `kmod/` with one build fix; its own README is `kmod/README.md`.
+The module is upstream's code, included as a git submodule in `kmod/` with one build fix and an optional read only EC view (`ecdump=1` creates `/sys/kernel/debug/qc71_laptop/ec_ro`, which works under lockdown); its own README is `kmod/README.md`.
 
 ## What the module exposes
 

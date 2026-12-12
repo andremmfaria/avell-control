@@ -48,7 +48,7 @@ Only values from 50 to 100 % are accepted. The limit is written to the battery's
 
 Reading the state needs no authorisation, so anyone on the machine can run `avell-ctl status`, `fan status` and `battery status`. Profiles and state files are readable by anyone because the state directory mode is 0755 and the files are written with mode 0644; they contain colours, effect settings and fan and charge settings only.
 
-The kernel module itself is the upstream `qc71_laptop` driver with one build fix (sent upstream), included as a git submodule. Under Secure Boot it is signed by DKMS with a key you enroll yourself (see [install.md](install.md)).
+The kernel module itself is the upstream `qc71_laptop` driver with one build fix (sent upstream) and an optional read only EC view (module parameter `ecdump`, off by default), included as a git submodule. Under Secure Boot it is signed by DKMS with a key you enroll yourself (see [install.md](install.md)).
 
 The daemon is not root, so polkit only lets it check callers of other users if each action names the daemon user as owner, using the `org.freedesktop.policykit.owner` annotation. `deploy/check-deploy.sh` and `tests/test_deploy_policy.py` enforce that the annotation, the unit's `User=` and the sysusers name match. If you see "not authorized" on every change, see [troubleshooting.md](troubleshooting.md).
 
