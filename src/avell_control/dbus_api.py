@@ -3,15 +3,34 @@
 BUS_NAME = "io.github.andremmfaria.AvellControl"
 OBJECT_PATH = "/io/github/andremmfaria/AvellControl"
 INTERFACE = "io.github.andremmfaria.AvellControl.Keyboard1"
+COOLING_INTERFACE = "io.github.andremmfaria.AvellControl.Cooling1"
+BATTERY_INTERFACE = "io.github.andremmfaria.AvellControl.Battery1"
+
+# Two polkit actions: the keyboard is harmless, fans and the charge limit are not.
 POLKIT_ACTION = "io.github.andremmfaria.AvellControl.keyboard"
+POLKIT_ACTION_HARDWARE = "io.github.andremmfaria.AvellControl.hardware"
+POLKIT_ACTIONS = {
+    INTERFACE: POLKIT_ACTION,
+    COOLING_INTERFACE: POLKIT_ACTION_HARDWARE,
+    BATTERY_INTERFACE: POLKIT_ACTION_HARDWARE,
+}
 
 ERR_INVALID = "io.github.andremmfaria.AvellControl.Error.InvalidArgument"
 ERR_NOT_AUTHORIZED = "io.github.andremmfaria.AvellControl.Error.NotAuthorized"
 ERR_DEVICE = "io.github.andremmfaria.AvellControl.Error.DeviceUnavailable"
 ERR_NOT_FOUND = "io.github.andremmfaria.AvellControl.Error.NotFound"
 
-# Methods that need no polkit authorisation.
-READ_ONLY_METHODS = frozenset({"ListEffects", "ListProfiles", "GetState"})
+# Methods that need no polkit authorisation, on any interface.
+READ_ONLY_METHODS = frozenset(
+    {
+        "ListEffects",
+        "ListProfiles",
+        "GetState",
+        "GetCoolingState",
+        "ListFanPresets",
+        "GetBatteryState",
+    }
+)
 
 INTERFACE_XML = """<node>
   <interface name="io.github.andremmfaria.AvellControl.Keyboard1">
@@ -67,5 +86,39 @@ INTERFACE_XML = """<node>
     <property name="Mode" type="s" access="read"/>
     <property name="SoftwareEffect" type="s" access="read"/>
     <signal name="StateChanged"/>
+  </interface>
+  <interface name="io.github.andremmfaria.AvellControl.Cooling1">
+    <method name="SetFanAuto"/>
+    <method name="SetFanFixed">
+      <arg type="u" name="percent" direction="in"/>
+      <arg type="a{sv}" name="options" direction="in"/>
+    </method>
+    <method name="SetFanCurve">
+      <arg type="a(uu)" name="points" direction="in"/>
+      <arg type="a{sv}" name="options" direction="in"/>
+    </method>
+    <method name="SetFanPreset">
+      <arg type="s" name="name" direction="in"/>
+      <arg type="a{sv}" name="options" direction="in"/>
+    </method>
+    <method name="SetFullSpeedTemperature">
+      <arg type="u" name="celsius" direction="in"/>
+    </method>
+    <method name="ListFanPresets">
+      <arg type="as" name="names" direction="out"/>
+    </method>
+    <method name="GetCoolingState">
+      <arg type="a{sv}" name="state" direction="out"/>
+    </method>
+    <signal name="Changed"/>
+  </interface>
+  <interface name="io.github.andremmfaria.AvellControl.Battery1">
+    <method name="SetChargeLimit">
+      <arg type="u" name="percent" direction="in"/>
+    </method>
+    <method name="GetBatteryState">
+      <arg type="a{sv}" name="state" direction="out"/>
+    </method>
+    <signal name="Changed"/>
   </interface>
 </node>"""

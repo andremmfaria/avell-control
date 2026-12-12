@@ -32,7 +32,7 @@ class FailingConnection:
 
 def run_check(message: str) -> list[bool]:
     seen: list[bool] = []
-    PolkitAuthorizer().check(FailingConnection(message), ":1.5", seen.append)
+    PolkitAuthorizer().check(FailingConnection(message), ":1.5", "some.action", seen.append)
     return seen
 
 

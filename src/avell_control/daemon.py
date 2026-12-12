@@ -22,6 +22,7 @@ except (ValueError, ImportError):
 
 from . import __version__, dbus_api  # noqa: E402
 from .controller import Controller  # noqa: E402
+from .cooling import CoolingController, CoolingStore, SysfsHardware  # noqa: E402
 from .dbus_service import AllowAllAuthorizer, GLibScheduler, PolkitAuthorizer, Service  # noqa: E402
 from .state import DEFAULT_STATE_DIR, LEGACY_STATE_DIR, StateStore  # noqa: E402
 
@@ -31,7 +32,7 @@ log = logging.getLogger("avell-ctld")
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="avell-ctld",
-        description="D-Bus daemon for the 4 zone ITE 8291 (048d:ce00 rev 0.02) keyboard backlight.",
+        description="D-Bus daemon for the Avell A62 / G1555 MUV: keyboard, fans and battery.",
     )
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument(
@@ -42,6 +43,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--state-dir", type=Path, default=DEFAULT_STATE_DIR, help="state and profile directory"
+    )
+    parser.add_argument(
+        "--sysfs-root",
+        type=Path,
+        default=Path("/sys"),
+        help="where to find /sys (development and tests point it at a fake tree)",
     )
     parser.add_argument(
         "--no-polkit",
@@ -67,8 +74,14 @@ def main(argv: list[str] | None = None) -> int:
         log.info("copied the keyboard state and profiles from %s", LEGACY_STATE_DIR)
     scheduler = GLibScheduler()
     controller = Controller(store, scheduler)
+    cooling = CoolingController(
+        CoolingStore(args.state_dir), scheduler, SysfsHardware(args.sysfs_root)
+    )
     service = Service(
-        controller, AllowAllAuthorizer() if args.no_polkit else PolkitAuthorizer(), scheduler
+        controller,
+        AllowAllAuthorizer() if args.no_polkit else PolkitAuthorizer(),
+        scheduler,
+        cooling,
     )
     loop = GLib.MainLoop()
     exit_code = [0]
@@ -81,6 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     def on_acquired(_connection: Gio.DBusConnection, _name: str) -> None:
         log.info("owning %s on the %s bus", dbus_api.BUS_NAME, args.bus)
         controller.startup()
+        cooling.startup()
 
     def on_lost(_connection: Gio.DBusConnection | None, _name: str) -> None:
         log.error("lost or could not acquire %s", dbus_api.BUS_NAME)
@@ -108,6 +122,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         loop.run()
     finally:
+        # Fans first: whatever else fails, they must be back on firmware control.
+        cooling.shutdown()
         controller.shutdown()
         service.unregister()
         Gio.bus_unown_name(owner)

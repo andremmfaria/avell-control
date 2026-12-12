@@ -1,4 +1,4 @@
-"""avell-ctl: command line client for the avell-ctld daemon."""
+"""avell-ctl: command line client for the avell-ctld daemon (keyboard, fans, battery)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,8 @@ import sys
 from collections.abc import Sequence
 from typing import Any
 
-from . import __version__, protocol
+from . import __version__, cooling, protocol
+from .state import InvalidArgument
 
 EPILOG = """\
 examples:
@@ -25,6 +26,16 @@ examples:
   avell-ctl software-effect stop
   avell-ctl identify 3                        flash zone 3
   avell-ctl status
+
+fans and battery (need the qc71_laptop kernel module, package avell-control-dkms):
+  avell-ctl fan status                        speeds, temperatures, mode
+  avell-ctl fan auto                          firmware control (the default)
+  avell-ctl fan fixed 50 --allow-unverified   both fans at 50 %, 25 to 100
+  avell-ctl fan preset quiet --allow-unverified
+  avell-ctl fan curve 45:25 60:40 70:60 80:85 --allow-unverified
+  avell-ctl fan full-speed-temp 85            100 % at or above 85 C, 70 to 95
+  avell-ctl battery limit 80                  stop charging at 80 %, 50 to 100
+  avell-ctl battery unmanaged                 leave the charge limit to the firmware
 """
 
 
@@ -70,10 +81,21 @@ def _option(text: str) -> tuple[str, Any]:
         return key, value
 
 
+def _curve_point(text: str) -> tuple[int, int]:
+    temp, sep, percent = text.partition(":")
+    try:
+        if not sep:
+            raise ValueError
+        return int(temp), int(percent)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not TEMP:PERCENT") from None
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="avell-ctl",
-        description="Control the 4 zone keyboard backlight through the avell-ctld daemon.",
+        description="Control the keyboard backlight, fans and battery charge limit through the "
+        "avell-ctld daemon.",
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -158,6 +180,37 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ssub.add_parser("stop", help="stop the running effect")
     ssub.add_parser("list", help="list effect names")
+
+    p = sub.add_parser("fan", help="fan mode, curve and status")
+    fsub = p.add_subparsers(dest="action", required=True, metavar="ACTION")
+    fsub.add_parser("status", help="fan speeds, temperatures and the active mode")
+    fsub.add_parser("auto", help="hand the fans to the firmware (the default)")
+    fsub.add_parser("presets", help="list curve presets")
+    allow_help = "allow manual fan control on a model where it is not verified yet"
+    pp = fsub.add_parser("fixed", help="both fans at one speed")
+    pp.add_argument("percent", type=int, help=f"{cooling.MIN_PERCENT} to {cooling.MAX_PERCENT}")
+    pp.add_argument("--allow-unverified", action="store_true", help=allow_help)
+    pp = fsub.add_parser("preset", help="a named curve")
+    pp.add_argument("name", choices=list(cooling.PRESETS))
+    pp.add_argument("--allow-unverified", action="store_true", help=allow_help)
+    pp = fsub.add_parser("curve", help="your own curve of TEMP:PERCENT points")
+    pp.add_argument("points", nargs="+", type=_curve_point, metavar="TEMP:PERCENT")
+    pp.add_argument("--allow-unverified", action="store_true", help=allow_help)
+    pp = fsub.add_parser("full-speed-temp", help="temperature that forces 100 %%")
+    pp.add_argument(
+        "celsius",
+        type=int,
+        help=f"{cooling.FULL_SPEED_TEMP_MIN} to {cooling.FULL_SPEED_TEMP_MAX}",
+    )
+
+    p = sub.add_parser("battery", help="battery charge limit")
+    bsub = p.add_subparsers(dest="action", required=True, metavar="ACTION")
+    bsub.add_parser("status", help="charge, status and limit")
+    pp = bsub.add_parser("limit", help="stop charging at this percentage")
+    pp.add_argument(
+        "percent", type=int, help=f"{cooling.CHARGE_LIMIT_MIN} to {cooling.CHARGE_LIMIT_MAX}"
+    )
+    bsub.add_parser("unmanaged", help="stop managing the limit, leave the firmware's value")
     return parser
 
 
@@ -184,6 +237,92 @@ def _format_status(state: dict[str, Any]) -> str:
     if state.get("last_error"):
         lines.append(f"last error     : {state['last_error']}")
     return "\n".join(lines)
+
+
+def _known(value: int, suffix: str = "") -> str:
+    return "?" if value is None or value < 0 else f"{value}{suffix}"
+
+
+def _format_cooling(state: dict[str, Any]) -> str:
+    driver = state.get("driver") or "none (is the qc71_laptop module loaded?)"
+    mode = state.get("mode", "?")
+    if mode == "fixed":
+        mode += f" {state.get('fixed_percent')} %"
+    elif mode == "curve":
+        mode += " " + " ".join(f"{t}:{p}" for t, p in state.get("curve", []))
+    enable = {0: "full speed", 1: "manual", 2: "firmware"}.get(state.get("pwm_enable", -1), "?")
+    lines = [
+        f"driver          : {driver}",
+        "fan control     : "
+        + ("available" if state.get("control_available") else "not offered by the driver")
+        + ("" if state.get("verified") else " (not verified on this model)"),
+        f"mode            : {mode}",
+        f"full speed at   : {state.get('full_speed_temp')} C",
+        f"fans driven by  : {enable}",
+    ]
+    if state.get("target_percent", -1) >= 0:
+        forced = " (forced: full speed temperature)" if state.get("forced_full") else ""
+        lines.append(f"target          : {state['target_percent']} %{forced}")
+    rpms = state.get("fan_rpm", [])
+    percents = state.get("fan_percent", [])
+    for index, rpm in enumerate(rpms):
+        percent = percents[index] if index < len(percents) else -1
+        lines.append(f"fan {index + 1}           : {_known(rpm, ' rpm')}, {_known(percent, ' %')}")
+    for label, value in sorted(state.get("temperatures", {}).items()):
+        lines.append(f"{label:<16}: {value:.0f} C")
+    if state.get("last_error"):
+        lines.append(f"last error      : {state['last_error']}")
+    return "\n".join(lines)
+
+
+def _format_battery(state: dict[str, Any]) -> str:
+    if not state.get("present"):
+        return "battery         : not found"
+    configured = state.get("configured_limit", 0)
+    lines = [
+        f"charge          : {_known(state.get('capacity', -1), ' %')} "
+        f"{state.get('status', '')}".rstrip(),
+        "limit control   : "
+        + ("available" if state.get("limit_available") else "not offered by the driver"),
+        f"limit set       : {configured} %" if configured else "limit set       : unmanaged",
+    ]
+    if state.get("current_limit"):
+        lines.append(f"limit in effect : {state['current_limit']} %")
+    if state.get("last_error"):
+        lines.append(f"last error      : {state['last_error']}")
+    return "\n".join(lines)
+
+
+def _run_fan(args: argparse.Namespace, client: Any) -> None:
+    options = {"allow_unverified": True} if getattr(args, "allow_unverified", False) else {}
+    if args.action == "status":
+        print(_format_cooling(client.get_cooling_state()))
+    elif args.action == "auto":
+        client.set_fan_auto()
+    elif args.action == "presets":
+        for name in client.list_fan_presets():
+            print(name)
+    elif args.action == "fixed":
+        client.set_fan_fixed(args.percent, options)
+    elif args.action == "preset":
+        client.set_fan_preset(args.name, options)
+    elif args.action == "curve":
+        try:
+            points = cooling.norm_curve(args.points)
+        except InvalidArgument as exc:
+            raise SystemExit(f"avell-ctl: {exc}") from None
+        client.set_fan_curve(points, options)
+    else:
+        client.set_full_speed_temperature(args.celsius)
+
+
+def _run_battery(args: argparse.Namespace, client: Any) -> None:
+    if args.action == "status":
+        print(_format_battery(client.get_battery_state()))
+    elif args.action == "limit":
+        client.set_charge_limit(args.percent)
+    else:
+        client.set_charge_limit(0)
 
 
 def run(args: argparse.Namespace, client: Any) -> int:
@@ -225,6 +364,10 @@ def run(args: argparse.Namespace, client: Any) -> int:
                 print(name)
         else:
             getattr(client, f"{args.action}_profile")(args.name)
+    elif cmd == "fan":
+        _run_fan(args, client)
+    elif cmd == "battery":
+        _run_battery(args, client)
     elif cmd == "software-effect":
         if args.action == "start":
             options = dict(args.option)

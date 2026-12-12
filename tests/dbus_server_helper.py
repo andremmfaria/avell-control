@@ -1,7 +1,8 @@
 """Test helper: runs the real Service on the session bus with a fake keyboard.
 
-Every frame the fake keyboard receives is appended to FRAMES_FILE as a hex line.
-usage: python -m tests.dbus_server_helper <state_dir> <frames_file> [--deny]
+Every frame the fake keyboard receives is appended to FRAMES_FILE as a hex line. Fans and
+battery use the sysfs tree given with --sysfs (a FakeSysfs from conftest), or an empty one.
+usage: python -m tests.dbus_server_helper <state_dir> <frames_file> [--deny] [--sysfs DIR]
 """
 
 from __future__ import annotations
@@ -16,12 +17,13 @@ from gi.repository import Gio, GLib
 
 from avell_control import dbus_api
 from avell_control.controller import Controller
+from avell_control.cooling import CoolingController, CoolingStore, SysfsHardware
 from avell_control.dbus_service import AllowAllAuthorizer, GLibScheduler, Service
 from avell_control.state import StateStore
 
 
 class DenyAuthorizer:
-    def check(self, connection, sender, callback):  # type: ignore[no-untyped-def]
+    def check(self, connection, sender, action, callback):  # type: ignore[no-untyped-def]
         callback(False)
 
 
@@ -52,7 +54,9 @@ def main() -> None:
         transport_factory=lambda p: FileTransport(p, frames_file),
     )
     authorizer = DenyAuthorizer() if "--deny" in sys.argv else AllowAllAuthorizer()
-    service = Service(controller, authorizer, scheduler)
+    sysfs = Path(sys.argv[sys.argv.index("--sysfs") + 1]) if "--sysfs" in sys.argv else state_dir
+    cooling = CoolingController(CoolingStore(state_dir), scheduler, SysfsHardware(sysfs))
+    service = Service(controller, authorizer, scheduler, cooling)
     loop = GLib.MainLoop()
 
     def on_bus(connection, name):  # type: ignore[no-untyped-def]
@@ -60,6 +64,7 @@ def main() -> None:
 
     def on_acquired(connection, name):  # type: ignore[no-untyped-def]
         controller.startup()
+        cooling.startup()
         print("ready", flush=True)
 
     Gio.bus_own_name(

@@ -664,6 +664,11 @@ class CoolingController:
         self.config.allow_unverified = allow
         self._commit()
 
+    def set_preset(self, name: str, options: dict[str, Any]) -> None:
+        if name not in PRESETS:
+            raise InvalidArgument(f"unknown fan preset {name!r}; use one of {', '.join(PRESETS)}")
+        self.set_curve(list(PRESETS[name]), options)
+
     def set_full_speed_temp(self, celsius: int) -> None:
         self.config.full_speed_temp = check_range(
             "full speed temperature", celsius, FULL_SPEED_TEMP_MIN, FULL_SPEED_TEMP_MAX

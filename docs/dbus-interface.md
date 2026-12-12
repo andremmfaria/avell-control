@@ -78,6 +78,40 @@ This is the contract between the daemon (`avell-ctld`) and its clients (`avell-c
     <property name="SoftwareEffect" type="s" access="read"/>
     <signal name="StateChanged"/>
   </interface>
+  <interface name="io.github.andremmfaria.AvellControl.Cooling1">
+    <method name="SetFanAuto"/>
+    <method name="SetFanFixed">
+      <arg type="u" name="percent" direction="in"/>
+      <arg type="a{sv}" name="options" direction="in"/>
+    </method>
+    <method name="SetFanCurve">
+      <arg type="a(uu)" name="points" direction="in"/>
+      <arg type="a{sv}" name="options" direction="in"/>
+    </method>
+    <method name="SetFanPreset">
+      <arg type="s" name="name" direction="in"/>
+      <arg type="a{sv}" name="options" direction="in"/>
+    </method>
+    <method name="SetFullSpeedTemperature">
+      <arg type="u" name="celsius" direction="in"/>
+    </method>
+    <method name="ListFanPresets">
+      <arg type="as" name="names" direction="out"/>
+    </method>
+    <method name="GetCoolingState">
+      <arg type="a{sv}" name="state" direction="out"/>
+    </method>
+    <signal name="Changed"/>
+  </interface>
+  <interface name="io.github.andremmfaria.AvellControl.Battery1">
+    <method name="SetChargeLimit">
+      <arg type="u" name="percent" direction="in"/>
+    </method>
+    <method name="GetBatteryState">
+      <arg type="a{sv}" name="state" direction="out"/>
+    </method>
+    <signal name="Changed"/>
+  </interface>
 </node>
 ```
 

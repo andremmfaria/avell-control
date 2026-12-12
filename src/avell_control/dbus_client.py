@@ -59,7 +59,7 @@ class Client:
     def __init__(self, bus: str = "system", connection: Gio.DBusConnection | None = None) -> None:
         self._bus = bus
         self._conn = connection
-        self._proxy: Gio.DBusProxy | None = None
+        self._proxies: dict[str, Gio.DBusProxy] = {}
 
     @property
     def connection(self) -> Gio.DBusConnection:
@@ -73,26 +73,30 @@ class Client:
                 ) from exc
         return self._conn
 
-    @property
-    def proxy(self) -> Gio.DBusProxy:
-        if self._proxy is None:
+    def proxy(self, interface: str = dbus_api.INTERFACE) -> Gio.DBusProxy:
+        if interface not in self._proxies:
             try:
-                self._proxy = Gio.DBusProxy.new_sync(
+                self._proxies[interface] = Gio.DBusProxy.new_sync(
                     self.connection,
                     Gio.DBusProxyFlags.NONE,
                     None,
                     dbus_api.BUS_NAME,
                     dbus_api.OBJECT_PATH,
-                    dbus_api.INTERFACE,
+                    interface,
                     None,
                 )
             except GLib.Error as exc:
                 raise _translate(exc) from exc
-        return self._proxy
+        return self._proxies[interface]
 
-    def call(self, method: str, params: GLib.Variant | None = None) -> Any:
+    def call(
+        self,
+        method: str,
+        params: GLib.Variant | None = None,
+        interface: str = dbus_api.INTERFACE,
+    ) -> Any:
         try:
-            result = self.proxy.call_sync(
+            result = self.proxy(interface).call_sync(
                 method, params, Gio.DBusCallFlags.NONE, CALL_TIMEOUT_MS, None
             )
         except GLib.Error as exc:
@@ -104,6 +108,7 @@ class Client:
         method: str,
         params: GLib.Variant | None,
         callback: Callable[[Any, ClientError | None], None],
+        interface: str = dbus_api.INTERFACE,
     ) -> None:
         def done(proxy: Gio.DBusProxy, res: Gio.AsyncResult) -> None:
             try:
@@ -114,12 +119,19 @@ class Client:
             callback(result.unpack() if result is not None else None, None)
 
         try:
-            self.proxy.call(method, params, Gio.DBusCallFlags.NONE, CALL_TIMEOUT_MS, None, done)
+            self.proxy(interface).call(
+                method, params, Gio.DBusCallFlags.NONE, CALL_TIMEOUT_MS, None, done
+            )
         except ClientError as exc:
             callback(None, exc)
 
-    def watch(self, on_presence: Callable[[bool], None], on_changed: Callable[[], None]) -> None:
-        """Report daemon appearing/vanishing and its StateChanged signal (needs a main loop)."""
+    def watch(
+        self,
+        on_presence: Callable[[bool], None],
+        on_changed: Callable[[], None],
+        on_cooling_changed: Callable[[], None] | None = None,
+    ) -> None:
+        """Report the daemon appearing/vanishing and its change signals (needs a main loop)."""
         Gio.bus_watch_name_on_connection(
             self.connection,
             dbus_api.BUS_NAME,
@@ -136,6 +148,18 @@ class Client:
             Gio.DBusSignalFlags.NONE,
             lambda *_args: on_changed(),
         )
+        if on_cooling_changed is None:
+            return
+        for interface in (dbus_api.COOLING_INTERFACE, dbus_api.BATTERY_INTERFACE):
+            self.connection.signal_subscribe(
+                dbus_api.BUS_NAME,
+                interface,
+                "Changed",
+                dbus_api.OBJECT_PATH,
+                None,
+                Gio.DBusSignalFlags.NONE,
+                lambda *_args: on_cooling_changed(),
+            )
 
     # --- typed wrappers (parameters built here so callers stay simple) --------
     @staticmethod
@@ -204,3 +228,46 @@ class Client:
 
     def get_state(self) -> dict[str, Any]:
         return dict(self.call("GetState")[0])
+
+    # --- fans and battery -----------------------------------------------------------------
+    @staticmethod
+    def p_curve(points: list[tuple[int, int]], options: dict[str, Any] | None) -> GLib.Variant:
+        return GLib.Variant.new_tuple(
+            GLib.Variant("a(uu)", [(int(t), int(p)) for t, p in points]), _opts(options)
+        )
+
+    @staticmethod
+    def p_percent(percent: int, options: dict[str, Any] | None) -> GLib.Variant:
+        return GLib.Variant.new_tuple(GLib.Variant("u", percent), _opts(options))
+
+    def _cooling(self, method: str, params: GLib.Variant | None = None) -> Any:
+        return self.call(method, params, dbus_api.COOLING_INTERFACE)
+
+    def set_fan_auto(self) -> None:
+        self._cooling("SetFanAuto")
+
+    def set_fan_fixed(self, percent: int, options: dict[str, Any] | None = None) -> None:
+        self._cooling("SetFanFixed", self.p_percent(percent, options))
+
+    def set_fan_curve(
+        self, points: list[tuple[int, int]], options: dict[str, Any] | None = None
+    ) -> None:
+        self._cooling("SetFanCurve", self.p_curve(points, options))
+
+    def set_fan_preset(self, name: str, options: dict[str, Any] | None = None) -> None:
+        self._cooling("SetFanPreset", self.p_named(name, options))
+
+    def set_full_speed_temperature(self, celsius: int) -> None:
+        self._cooling("SetFullSpeedTemperature", self.p_uint(celsius))
+
+    def list_fan_presets(self) -> list[str]:
+        return list(self._cooling("ListFanPresets")[0])
+
+    def get_cooling_state(self) -> dict[str, Any]:
+        return dict(self._cooling("GetCoolingState")[0])
+
+    def set_charge_limit(self, percent: int) -> None:
+        self.call("SetChargeLimit", self.p_uint(percent), dbus_api.BATTERY_INTERFACE)
+
+    def get_battery_state(self) -> dict[str, Any]:
+        return dict(self.call("GetBatteryState", None, dbus_api.BATTERY_INTERFACE)[0])
