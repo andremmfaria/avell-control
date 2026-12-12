@@ -47,6 +47,7 @@ for script in postinst prerm postrm; do
 done
 need "deb replaces avell-keyboard-rgb" "$(dpkg-deb -f "$deb" Replaces)" '(^|, )avell-keyboard-rgb($|,)'
 need "deb conflicts with avell-keyboard-rgb" "$(dpkg-deb -f "$deb" Conflicts)" '(^|, )avell-keyboard-rgb($|,)'
+need "deb ships sysfs-helper executable" "$contents" '^-rwxr-xr-x .* \./usr/lib/avell-control/sysfs-helper$'
 need "deb recommends avell-control-dkms" "$(dpkg-deb -f "$deb" Recommends)" '(^|, )avell-control-dkms($|,)'
 
 # --- avell-control-dkms (deb) ---------------------------------------------------

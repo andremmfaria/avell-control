@@ -72,6 +72,10 @@ contents:
     dst: /usr/bin/avell-control-gui
     file_info:
       mode: 0755
+  - src: deploy/libexec/sysfs-helper
+    dst: /usr/lib/avell-control/sysfs-helper
+    file_info:
+      mode: 0755
   - src: deploy/avell-ctld.service
     dst: /usr/lib/systemd/system/avell-ctld.service
     file_info:

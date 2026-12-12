@@ -7,6 +7,9 @@ fi
 if command -v udevadm >/dev/null 2>&1; then
     udevadm control --reload || true
     udevadm trigger --action=add --subsystem-match=hidraw || true
+    # The qc71_laptop module may already be loaded: open its fan and battery files now.
+    udevadm trigger --action=add --subsystem-match=platform --sysname-match=qc71_laptop || true
+    udevadm trigger --action=add --subsystem-match=hwmon --attr-match=name=qc71_laptop.hwmon.pwm || true
 fi
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload || true

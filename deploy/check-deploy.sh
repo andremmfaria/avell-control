@@ -19,7 +19,7 @@ run() { # run <label> <command...>
     if "$@" >/dev/null 2>&1; then ok "$label"; else bad "$label"; fi
 }
 
-scripts=("$here"/bin/* "$here"/scripts/*.sh "$here"/dkms/scripts/*.sh "$here"/check-deploy.sh "$here"/check-packages.sh "$here"/render-icons.sh)
+scripts=("$here"/bin/* "$here"/libexec/* "$here"/scripts/*.sh "$here"/dkms/scripts/*.sh "$here"/check-deploy.sh "$here"/check-packages.sh "$here"/render-icons.sh)
 for script in "${scripts[@]}"; do
     run "$(basename "$script") passes sh -n" bash -n "$script"
 done
@@ -55,7 +55,9 @@ fi
 # --- systemd ------------------------------------------------------------------
 unit=$here/avell-ctld.service
 for key in NoNewPrivileges=yes ProtectSystem=strict ProtectHome=yes PrivateNetwork=yes \
-    'CapabilityBoundingSet=$' DevicePolicy=closed DeviceAllow=char-hidraw User=avell-control; do
+    'CapabilityBoundingSet=$' DevicePolicy=closed DeviceAllow=char-hidraw User=avell-control \
+    'ExecStartPre=\+/usr/lib/avell-control/sysfs-helper access$' \
+    'ExecStopPost=\+/usr/lib/avell-control/sysfs-helper release$'; do
     if grep -Eq "^$key" "$unit"; then ok "unit has $key"; else bad "unit has $key"; fi
 done
 if command -v systemd-analyze >/dev/null; then
@@ -63,8 +65,9 @@ if command -v systemd-analyze >/dev/null; then
     trap 'rm -rf "$tmp"' EXIT
     mkdir -p "$tmp/bin"
     printf '#!/bin/sh\n' >"$tmp/bin/avell-ctld"
-    chmod 755 "$tmp/bin/avell-ctld"
-    sed "s#=/usr/bin/#=$tmp/bin/#" "$unit" >"$tmp/avell-ctld.service"
+    printf '#!/bin/sh\n' >"$tmp/bin/sysfs-helper"
+    chmod 755 "$tmp/bin/avell-ctld" "$tmp/bin/sysfs-helper"
+    sed -e "s#=/usr/bin/#=$tmp/bin/#" -e "s#=+/usr/lib/avell-control/#=+$tmp/bin/#" "$unit" >"$tmp/avell-ctld.service"
     out=$(systemd-analyze verify --man=no "$tmp/avell-ctld.service" 2>&1)
     status=$?
     # The unit names a user that exists only after the package is installed.
@@ -82,7 +85,12 @@ fi
 # Polkit only lets the action owner check callers of other users, so the policy must name the
 # daemon user, and that name must match the unit and the sysusers file.
 policy=$here/io.github.andremmfaria.AvellControl.policy
-owner=$(sed -n 's#.*<annotate key="org.freedesktop.policykit.owner">unix-user:\([^<]*\)</annotate>.*#\1#p' "$policy")
+# Every action needs it; all of them must name the same user.
+owners=$(sed -n 's#.*<annotate key="org.freedesktop.policykit.owner">unix-user:\([^<]*\)</annotate>.*#\1#p' "$policy" | sort -u)
+actions=$(grep -c '<action id=' "$policy")
+annotated=$(grep -c 'org.freedesktop.policykit.owner' "$policy")
+if [ "$actions" -eq "$annotated" ]; then ok "every polkit action ($actions) has the owner annotation"; else bad "every polkit action ($actions) has the owner annotation ($annotated found)"; fi
+owner=$owners
 unit_user=$(sed -n 's/^User=//p' "$unit")
 sysusers_user=$(awk '$1 == "u" {print $2; exit}' "$here/avell-control.sysusers")
 if [ -n "$owner" ]; then ok "polkit policy has the owner annotation"; else bad "polkit policy has the owner annotation"; fi

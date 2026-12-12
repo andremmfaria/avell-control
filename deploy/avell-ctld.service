@@ -1,10 +1,12 @@
 # deploy/avell-ctld.service
-# System daemon. Runs as the unprivileged avell-ctl user (created by sysusers.d), which owns
-# the keyboard's hidraw node through 99-avell-control.rules. Started by udev when the
-# keyboard appears (SYSTEMD_WANTS) and by D-Bus activation when a client calls it.
+# System daemon for the keyboard backlight, fans and battery charge limit. Runs as the
+# unprivileged avell-control user (created by sysusers.d). It reaches the hardware only through
+# what it is given: the keyboard's hidraw node (99-avell-control.rules) and a few sysfs files of
+# the qc71_laptop module (sysfs-helper access). Started by udev when the keyboard or the module
+# appears (SYSTEMD_WANTS) and by D-Bus activation when a client calls it.
 # Packages install it to /usr/lib/systemd/system/.
 [Unit]
-Description=Avell keyboard RGB daemon (ITE 8291 rev 0.02, 4 zones)
+Description=Avell laptop control daemon (keyboard backlight, fans, battery)
 Documentation=https://github.com/andremmfaria/avell-control
 After=dbus.service
 
@@ -13,13 +15,21 @@ Type=dbus
 BusName=io.github.andremmfaria.AvellControl
 User=avell-control
 Group=avell-control
+# "+" runs these two as root, outside the sandbox below. access opens the fan and charge limit
+# files to the avell-control group; release hands the fans back to the firmware whenever the
+# daemon stops, even if it was killed before it could do so itself.
+ExecStartPre=+/usr/lib/avell-control/sysfs-helper access
 ExecStart=/usr/bin/avell-ctld
+ExecStopPost=+/usr/lib/avell-control/sysfs-helper release
 Restart=on-failure
 RestartSec=2
 StateDirectory=avell-control
 StateDirectoryMode=0755
 
 # Hardening. Only hidraw character devices are reachable; no network, no capabilities.
+# ProtectKernelTunables is off because it mounts all of /sys read only, and the daemon has to
+# write the fan and charge limit files. As an unprivileged user it can only write the files
+# sysfs-helper gave its group; the rest of /sys stays root only.
 DevicePolicy=closed
 DeviceAllow=char-hidraw rw
 NoNewPrivileges=yes
@@ -29,7 +39,7 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 PrivateNetwork=yes
-ProtectKernelTunables=yes
+ProtectKernelTunables=no
 ProtectKernelModules=yes
 ProtectKernelLogs=yes
 ProtectControlGroups=yes
@@ -48,5 +58,5 @@ SystemCallFilter=~@privileged @resources
 UMask=0022
 
 [Install]
-# Not enabled by default: udev starts it when the keyboard is present.
+# Not enabled by default: udev starts it when the keyboard or the qc71_laptop module is present.
 WantedBy=multi-user.target

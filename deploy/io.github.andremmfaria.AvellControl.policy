@@ -23,4 +23,20 @@
     -->
     <annotate key="org.freedesktop.policykit.owner">unix-user:avell-control</annotate>
   </action>
+  <!--
+    Fans and the battery charge limit. Wrong fan settings can let the machine run hot, so an
+    administrator password is asked once and kept for a few minutes (auth_admin_keep). To skip
+    the prompt for your own account, add a polkit rule (see docs/install.md).
+  -->
+  <action id="io.github.andremmfaria.AvellControl.hardware">
+    <description>Control the fans and the battery charge limit</description>
+    <message>Authentication is required to change fan control or the battery charge limit</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <!-- Same owner as the keyboard action, for the same reason. -->
+    <annotate key="org.freedesktop.policykit.owner">unix-user:avell-control</annotate>
+  </action>
 </policyconfig>
