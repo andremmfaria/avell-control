@@ -42,6 +42,9 @@ depends:
   - polkitd | policykit-1
   - systemd
   - udev
+# Fans and battery need the qc71_laptop kernel module. The keyboard works without it.
+recommends:
+  - avell-control-dkms
 overrides:
   rpm:
     depends:

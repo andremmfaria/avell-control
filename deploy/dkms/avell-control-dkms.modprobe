@@ -1,0 +1,7 @@
+# Installed by avell-control-dkms to /usr/lib/modprobe.d/avell-control-dkms.conf.
+# qc71_laptop (this package) and the in-kernel uniwill_laptop driver both talk to the same
+# Uniwill WMI interface (GUIDs ABBC0F6D to ABBC0F72) and must not run together. On the A62 /
+# G1555 MUV uniwill_laptop does not bind today (the firmware has no INOU0000 device), so this
+# only guards against a future kernel that learns this model. Remove the package to use
+# uniwill_laptop instead.
+blacklist uniwill_laptop

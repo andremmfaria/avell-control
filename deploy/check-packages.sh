@@ -1,10 +1,13 @@
 #!/bin/bash
-# Checks the built .deb and .rpm: payload paths and modes, dependency names, maintainer scripts.
-# usage: deploy/check-packages.sh <dir holding the .deb and .rpm>
+# Checks the built packages: payload paths and modes, dependency names, maintainer scripts.
+# There are two of each kind: the app (avell-control) and the module sources (avell-control-dkms).
+# usage: deploy/check-packages.sh <dir holding the .deb and .rpm files>
 set -euo pipefail
 dir=${1:?usage: check-packages.sh <package dir>}
-deb=$(ls "$dir"/*.deb)
-rpm=$(ls "$dir"/*.rpm)
+deb=$(ls "$dir"/avell-control_*.deb)
+rpm=$(ls "$dir"/avell-control-[0-9]*.rpm)
+dkms_deb=$(ls "$dir"/avell-control-dkms_*.deb)
+dkms_rpm=$(ls "$dir"/avell-control-dkms-[0-9]*.rpm)
 fail=0
 need() { # need <label> <haystack> <pattern>
     if grep -Eq -- "$3" <<<"$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi
@@ -42,6 +45,24 @@ done
 for script in postinst prerm postrm; do
     need "deb has $script" "$(dpkg-deb -I "$deb")" "^ +[0-9]+ bytes, +[0-9]+ lines +\\*  $script "
 done
+need "deb replaces avell-keyboard-rgb" "$(dpkg-deb -f "$deb" Replaces)" '(^|, )avell-keyboard-rgb($|,)'
+need "deb conflicts with avell-keyboard-rgb" "$(dpkg-deb -f "$deb" Conflicts)" '(^|, )avell-keyboard-rgb($|,)'
+need "deb recommends avell-control-dkms" "$(dpkg-deb -f "$deb" Recommends)" '(^|, )avell-control-dkms($|,)'
+
+# --- avell-control-dkms (deb) ---------------------------------------------------
+dkms_contents=$(dpkg-deb -c "$dkms_deb")
+src_dir=usr/src/qc71_laptop-avell
+for file in dkms.conf Makefile main.c ec.c ec.h fan.c hwmon_pwm.c battery.c; do
+    need "dkms deb ships $file" "$dkms_contents" "^-rw-r--r-- .* \\./$src_dir/${file//./\\.}\$"
+done
+need "dkms deb ships the modprobe blacklist" "$dkms_contents" '\./usr/lib/modprobe\.d/avell-control-dkms\.conf$'
+need "dkms deb ships the GPL as copyright" "$dkms_contents" '\./usr/share/doc/avell-control-dkms/copyright$'
+need "dkms deb is arch all" "$(dpkg-deb -f "$dkms_deb" Architecture)" '^all$'
+need "dkms deb depends on dkms" "$(dpkg-deb -f "$dkms_deb" Depends)" '(^|, )dkms($|,| )'
+need "dkms.conf names version avell" "$(dpkg-deb --fsys-tarfile "$dkms_deb" | tar -xO "./$src_dir/dkms.conf")" '^PACKAGE_VERSION="avell"$'
+for script in postinst prerm; do
+    need "dkms deb has $script" "$(dpkg-deb -I "$dkms_deb")" "^ +[0-9]+ bytes, +[0-9]+ lines +\\*  $script "
+done
 
 if ! command -v rpm >/dev/null; then
     echo "skip rpm checks (rpm not found)"
@@ -67,4 +88,12 @@ for dep in python3-gobject gtk4 libadwaita dbus-daemon polkit systemd; do
     need "rpm requires $dep" "$rpm_requires" "^$dep"
 done
 need "rpm post-install reloads udev" "$(rpm -qp --scripts "$rpm")" 'udevadm control --reload'
+need "rpm obsoletes avell-keyboard-rgb" "$(rpm -qp --obsoletes "$rpm")" '^avell-keyboard-rgb'
+
+dkms_rpm_files=$(rpm -qplv "$dkms_rpm")
+need "dkms rpm ships dkms.conf" "$dkms_rpm_files" "/$src_dir/dkms\\.conf\$"
+need "dkms rpm ships main.c" "$dkms_rpm_files" "/$src_dir/main\\.c\$"
+need "dkms rpm is noarch" "$(rpm -qp --queryformat '%{ARCH}' "$dkms_rpm")" '^noarch$'
+need "dkms rpm requires dkms" "$(rpm -qpR "$dkms_rpm")" '^dkms'
+need "dkms rpm post-install runs dkms" "$(rpm -qp --scripts "$dkms_rpm")" 'dkms add'
 exit "$fail"

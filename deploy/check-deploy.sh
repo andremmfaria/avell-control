@@ -5,7 +5,7 @@
 # - systemd-analyze verify of the unit, plus the hardening keys the unit must keep
 # - the polkit owner annotation names the same user as the unit and the sysusers file
 # - the D-Bus policy, polkit policy and desktop file (xmllint, desktop-file-validate when installed)
-# - nfpm.yaml references only files that exist
+# - nfpm.yaml and nfpm-dkms.yaml reference only files that exist (globs must match something)
 # usage: deploy/check-deploy.sh
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -19,7 +19,7 @@ run() { # run <label> <command...>
     if "$@" >/dev/null 2>&1; then ok "$label"; else bad "$label"; fi
 }
 
-scripts=("$here"/bin/* "$here"/scripts/*.sh "$here"/check-deploy.sh "$here"/check-packages.sh "$here"/render-icons.sh)
+scripts=("$here"/bin/* "$here"/scripts/*.sh "$here"/dkms/scripts/*.sh "$here"/check-deploy.sh "$here"/check-packages.sh "$here"/render-icons.sh)
 for script in "${scripts[@]}"; do
     run "$(basename "$script") passes sh -n" bash -n "$script"
 done
@@ -134,14 +134,33 @@ else
     bad "desktop file uses Icon=$icon"
 fi
 
-# --- nfpm.yaml sources exist ----------------------------------------------------
-missing=0
-while read -r src; do
-    if [ ! -e "$repo/$src" ]; then
-        echo "missing nfpm source: $src"
-        missing=1
-    fi
-done < <(sed -n 's/^ *- src: *//p; s/^ *\(postinstall\|preremove\|postremove\): *//p' "$repo/nfpm.yaml")
-if [ "$missing" -eq 0 ]; then ok "nfpm.yaml sources exist"; else bad "nfpm.yaml sources exist"; fi
+# --- nfpm sources exist ----------------------------------------------------------
+for config in nfpm.yaml nfpm-dkms.yaml; do
+    missing=0
+    while read -r src; do
+        # A glob such as kmod/*.c must match at least one file.
+        if ! compgen -G "$repo/$src" >/dev/null; then
+            echo "missing source in $config: $src"
+            missing=1
+        fi
+    done < <(sed -n 's/^ *- src: *//p; s/^ *\(postinstall\|preremove\|postremove\): *//p' "$repo/$config")
+    if [ "$missing" -eq 0 ]; then ok "$config sources exist"; else bad "$config sources exist"; fi
+done
+
+# --- DKMS definition --------------------------------------------------------------
+dkms_conf=$here/dkms/dkms.conf
+for key in 'PACKAGE_NAME="qc71_laptop"' 'PACKAGE_VERSION="avell"' 'BUILT_MODULE_NAME\[0\]="qc71_laptop"' 'AUTOINSTALL="yes"'; do
+    if grep -Eq "^$key\$" "$dkms_conf"; then ok "dkms.conf has $key"; else bad "dkms.conf has $key"; fi
+done
+if grep -q '^MODNAME = qc71_laptop$' "$repo/kmod/Makefile"; then
+    ok "kmod/Makefile builds qc71_laptop"
+else
+    bad "kmod/Makefile builds qc71_laptop"
+fi
+if grep -Fq 'dst: /usr/src/qc71_laptop-avell/' "$repo/nfpm-dkms.yaml"; then
+    ok "nfpm-dkms.yaml installs to the DKMS source dir of version avell"
+else
+    bad "nfpm-dkms.yaml installs to the DKMS source dir of version avell"
+fi
 
 exit "$fail"
