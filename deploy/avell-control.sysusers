@@ -1,0 +1,2 @@
+# System user and group for avell-ctld. Installed to /usr/lib/sysusers.d/avell-control.conf
+u avell-control - "Avell control daemon" -

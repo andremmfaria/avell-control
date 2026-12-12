@@ -5,7 +5,7 @@
 # - systemd-analyze verify of the unit, plus the hardening keys the unit must keep
 # - the polkit owner annotation names the same user as the unit and the sysusers file
 # - the D-Bus policy, polkit policy and desktop file (xmllint, desktop-file-validate when installed)
-# - nfpm.yaml references only files that exist
+# - nfpm.yaml and nfpm-dkms.yaml reference only files that exist (globs must match something)
 # usage: deploy/check-deploy.sh
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -19,7 +19,7 @@ run() { # run <label> <command...>
     if "$@" >/dev/null 2>&1; then ok "$label"; else bad "$label"; fi
 }
 
-scripts=("$here"/bin/* "$here"/scripts/*.sh "$here"/check-deploy.sh "$here"/check-packages.sh "$here"/render-icons.sh)
+scripts=("$here"/bin/* "$here"/libexec/* "$here"/scripts/*.sh "$here"/dkms/scripts/*.sh "$here"/dkms/avell-control-enroll-key "$here"/check-deploy.sh "$here"/check-packages.sh "$here"/render-icons.sh "$here"/install-from-checkout.sh)
 for script in "${scripts[@]}"; do
     run "$(basename "$script") passes sh -n" bash -n "$script"
 done
@@ -30,42 +30,45 @@ else
 fi
 
 # --- udev ---------------------------------------------------------------------
-rules=$here/99-avell-keyboard-rgb.rules
+rules=$here/99-avell-control.rules
 if grep -Eq 'MODE="[0-7]?[0-7][0-7][2367]"' "$rules"; then
     bad "udev rule is not world-writable"
 else
     ok "udev rule is not world-writable"
 fi
-if grep -q 'MODE="0660"' "$rules" && grep -q 'GROUP="avell-rgb"' "$rules"; then
-    ok "udev rule uses group avell-rgb mode 0660"
+if grep -q 'MODE="0660"' "$rules" && grep -q 'GROUP="avell-control"' "$rules"; then
+    ok "udev rule uses group avell-control mode 0660"
 else
-    bad "udev rule uses group avell-rgb mode 0660"
+    bad "udev rule uses group avell-control mode 0660"
 fi
 if command -v udevadm >/dev/null; then
-    # The avell-rgb group exists only after the package is installed, so verify a copy that
+    # The avell-control group exists only after the package is installed, so verify a copy that
     # names root instead.
     vtmp=$(mktemp -d)
-    sed 's/GROUP="avell-rgb"/GROUP="root"/' "$rules" >"$vtmp/99-avell-keyboard-rgb.rules"
-    run "udevadm verify" udevadm verify "$vtmp/99-avell-keyboard-rgb.rules"
+    sed 's/GROUP="avell-control"/GROUP="root"/' "$rules" >"$vtmp/99-avell-control.rules"
+    run "udevadm verify" udevadm verify "$vtmp/99-avell-control.rules"
     rm -rf "$vtmp"
 else
     echo "skip udevadm verify (not found)"
 fi
 
 # --- systemd ------------------------------------------------------------------
-unit=$here/avell-rgbd.service
+unit=$here/avell-ctld.service
 for key in NoNewPrivileges=yes ProtectSystem=strict ProtectHome=yes PrivateNetwork=yes \
-    'CapabilityBoundingSet=$' DevicePolicy=closed DeviceAllow=char-hidraw User=avell-rgb; do
+    'CapabilityBoundingSet=$' DevicePolicy=closed DeviceAllow=char-hidraw User=avell-control \
+    'ExecStartPre=\+/usr/lib/avell-control/sysfs-helper access$' \
+    'ExecStopPost=\+/usr/lib/avell-control/sysfs-helper release$'; do
     if grep -Eq "^$key" "$unit"; then ok "unit has $key"; else bad "unit has $key"; fi
 done
 if command -v systemd-analyze >/dev/null; then
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     mkdir -p "$tmp/bin"
-    printf '#!/bin/sh\n' >"$tmp/bin/avell-rgbd"
-    chmod 755 "$tmp/bin/avell-rgbd"
-    sed "s#=/usr/bin/#=$tmp/bin/#" "$unit" >"$tmp/avell-rgbd.service"
-    out=$(systemd-analyze verify --man=no "$tmp/avell-rgbd.service" 2>&1)
+    printf '#!/bin/sh\n' >"$tmp/bin/avell-ctld"
+    printf '#!/bin/sh\n' >"$tmp/bin/sysfs-helper"
+    chmod 755 "$tmp/bin/avell-ctld" "$tmp/bin/sysfs-helper"
+    sed -e "s#=/usr/bin/#=$tmp/bin/#" -e "s#=+/usr/lib/avell-control/#=+$tmp/bin/#" "$unit" >"$tmp/avell-ctld.service"
+    out=$(systemd-analyze verify --man=no "$tmp/avell-ctld.service" 2>&1)
     status=$?
     # The unit names a user that exists only after the package is installed.
     if [ "$status" -eq 0 ] && ! grep -Eq 'not executable|Failed to|Unknown key|Unknown section' <<<"$out"; then
@@ -81,10 +84,15 @@ fi
 # --- polkit owner annotation ----------------------------------------------------
 # Polkit only lets the action owner check callers of other users, so the policy must name the
 # daemon user, and that name must match the unit and the sysusers file.
-policy=$here/io.github.andremmfaria.AvellRgb.policy
-owner=$(sed -n 's#.*<annotate key="org.freedesktop.policykit.owner">unix-user:\([^<]*\)</annotate>.*#\1#p' "$policy")
+policy=$here/io.github.andremmfaria.AvellControl.policy
+# Every action needs it; all of them must name the same user.
+owners=$(sed -n 's#.*<annotate key="org.freedesktop.policykit.owner">unix-user:\([^<]*\)</annotate>.*#\1#p' "$policy" | sort -u)
+actions=$(grep -c '<action id=' "$policy")
+annotated=$(grep -c 'org.freedesktop.policykit.owner' "$policy")
+if [ "$actions" -eq "$annotated" ]; then ok "every polkit action ($actions) has the owner annotation"; else bad "every polkit action ($actions) has the owner annotation ($annotated found)"; fi
+owner=$owners
 unit_user=$(sed -n 's/^User=//p' "$unit")
-sysusers_user=$(awk '$1 == "u" {print $2; exit}' "$here/avell-keyboard-rgb.sysusers")
+sysusers_user=$(awk '$1 == "u" {print $2; exit}' "$here/avell-control.sysusers")
 if [ -n "$owner" ]; then ok "polkit policy has the owner annotation"; else bad "polkit policy has the owner annotation"; fi
 if [ -n "$owner" ] && [ "$owner" = "$unit_user" ] && [ "$owner" = "$sysusers_user" ]; then
     ok "polkit owner matches User= and the sysusers name ($owner)"
@@ -107,7 +115,7 @@ else
 fi
 
 # --- icons --------------------------------------------------------------------
-icon=io.github.andremmfaria.AvellRgbGui
+icon=io.github.andremmfaria.AvellControl
 if python3 -c 'import sys, xml.dom.minidom as m; m.parse(sys.argv[1])' "$here/$icon.svg" 2>/dev/null; then
     ok "icon svg parses as XML"
 else
@@ -134,14 +142,36 @@ else
     bad "desktop file uses Icon=$icon"
 fi
 
-# --- nfpm.yaml sources exist ----------------------------------------------------
-missing=0
-while read -r src; do
-    if [ ! -e "$repo/$src" ]; then
-        echo "missing nfpm source: $src"
-        missing=1
-    fi
-done < <(sed -n 's/^ *- src: *//p; s/^ *\(postinstall\|preremove\|postremove\): *//p' "$repo/nfpm.yaml")
-if [ "$missing" -eq 0 ]; then ok "nfpm.yaml sources exist"; else bad "nfpm.yaml sources exist"; fi
+# --- nfpm sources exist ----------------------------------------------------------
+for config in nfpm.yaml nfpm-dkms.yaml; do
+    missing=0
+    while read -r src; do
+        # A glob such as kmod/*.c must match at least one file.
+        if ! compgen -G "$repo/$src" >/dev/null; then
+            echo "missing source in $config: $src"
+            missing=1
+        fi
+    done < <(sed -n 's/^ *- src: *//p; s/^ *\(postinstall\|preremove\|postremove\): *//p' "$repo/$config")
+    if [ "$missing" -eq 0 ]; then ok "$config sources exist"; else bad "$config sources exist"; fi
+done
+
+# --- DKMS definition --------------------------------------------------------------
+dkms_conf=$here/dkms/dkms.conf
+for key in 'PACKAGE_NAME="qc71_laptop"' 'PACKAGE_VERSION="avell"' 'BUILT_MODULE_NAME\[0\]="qc71_laptop"' 'AUTOINSTALL="yes"'; do
+    if grep -Eq "^$key\$" "$dkms_conf"; then ok "dkms.conf has $key"; else bad "dkms.conf has $key"; fi
+done
+if [ ! -f "$repo/kmod/Makefile" ]; then
+    echo "kmod/ is empty: run git submodule update --init"
+fi
+if grep -q '^MODNAME = qc71_laptop$' "$repo/kmod/Makefile" 2>/dev/null; then
+    ok "kmod/Makefile builds qc71_laptop"
+else
+    bad "kmod/Makefile builds qc71_laptop"
+fi
+if grep -Fq 'dst: /usr/src/qc71_laptop-avell/' "$repo/nfpm-dkms.yaml"; then
+    ok "nfpm-dkms.yaml installs to the DKMS source dir of version avell"
+else
+    bad "nfpm-dkms.yaml installs to the DKMS source dir of version avell"
+fi
 
 exit "$fail"

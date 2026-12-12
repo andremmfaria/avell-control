@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Interactive hardware test of the INSTALLED avell-keyboard-rgb package.
+"""Interactive hardware test of the INSTALLED avell-control package.
 
 Run as the normal user on the laptop (no sudo needed):
 
@@ -7,7 +7,7 @@ Run as the normal user on the laptop (no sudo needed):
 
 --dry-run prints every command and question and runs nothing. --yes skips only the
 intro confirmation, never the observation questions. Every step drives the keyboard
-through the `avell-rgb` CLI (and so the avell-rgbd daemon over D-Bus), asks what you
+through the `avell-ctl` CLI (and so the avell-ctld daemon over D-Bus), asks what you
 saw, and writes commands and answers to ~/Downloads/rgb-test-installed-YYYYMMDD-HHMMSS.log.
 White is restored at the end. Needs only the Python 3.10+ standard library. The script
 never sends firmware save frames and never uses --allow-unverified.
@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 from typing import TextIO
 
-CLI = "avell-rgb"
+CLI = "avell-ctl"
 TIMEOUT = 20
 WHITE = "ffffff"
 ZONES = ["ff0000", "00ff00", "0000ff", "ffffff"]
@@ -127,7 +127,7 @@ def step(ctx: Ctx, title: str) -> None:
 
 def journal(ctx: Ctx, since: str) -> None:
     code, out = run(
-        ctx, ["journalctl", "-u", "avell-rgbd", "--since", since, "--no-pager", "-n", "40"]
+        ctx, ["journalctl", "-u", "avell-ctld", "--since", since, "--no-pager", "-n", "40"]
     )
     if code != 0 or "No entries" in out:
         ctx.say("  (journal not readable or empty; add yourself to systemd-journal or ignore)")
@@ -159,7 +159,7 @@ def preflight(ctx: Ctx) -> bool:
         if ctx.needs_root_hint:
             ctx.say("The CLI needs more privilege than this session has (polkit denied).")
         return False
-    run(ctx, ["systemctl", "is-active", "avell-rgbd"])
+    run(ctx, ["systemctl", "is-active", "avell-ctld"])
     run(ctx, ["lsusb", "-d", "048d:ce00"])
     if ctx.dry_run:
         print("[dry-run] read /sys/bus/usb/devices/*/bcdDevice for 048d:ce00")
@@ -329,7 +329,7 @@ def main() -> int:
             os.chown(log_path, uid, gid)
     ctx = Ctx(args.dry_run, args.yes, log, log_path)
     ctx.say(
-        f"avell-keyboard-rgb installed-product hardware test, {dt.datetime.now().isoformat(timespec='seconds')}"
+        f"avell-control installed-product hardware test, {dt.datetime.now().isoformat(timespec='seconds')}"
     )
     if log_path:
         ctx.say(f"Log: {log_path}")

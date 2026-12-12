@@ -5,6 +5,6 @@ case "${1:-}" in
     upgrade|1|2) exit 0 ;;
 esac
 if [ -d /run/systemd/system ]; then
-    systemctl stop avell-rgbd.service || true
+    systemctl stop avell-ctld.service || true
 fi
 exit 0

@@ -1,0 +1,4 @@
+[submodule "kmod"]
+	path = kmod
+	url = https://github.com/andremmfaria/qc71_laptop.git
+	branch = avell-control

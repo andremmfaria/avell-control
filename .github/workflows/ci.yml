@@ -12,7 +12,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
+      # The kernel module sources in kmod/ are a submodule; check-deploy.sh checks them.
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       # PyGObject, GTK4 and libadwaita come from the distribution (the same packages the .deb
       # depends on). dbus-daemon backs the D-Bus tests, xvfb the GUI tests. The rest are the

@@ -2,6 +2,15 @@
 
 ## Supported hardware
 
+avell-control is made for the Avell A62 / G1555 MUV (Intel Core i7-9750H, GTX 1650), a Uniwill based laptop. It has two separate pieces of hardware that this software drives:
+
+- the keyboard backlight controller, an ITE 8291 on USB, reached directly by the daemon;
+- the embedded controller (EC), which runs the fans and the battery charge limit, reached through the `qc71_laptop` kernel module (see [embedded-controller.md](embedded-controller.md)).
+
+The keyboard part works on any laptop with the same keyboard controller. The fan and battery part works where `qc71_laptop` loads; that module was written for Uniwill QC71 laptops sold under several brands.
+
+## Keyboard
+
 Only the ITE 8291 keyboard controller, USB id `048d:ce00`, with bcdDevice 0.02. This firmware has 4 colour zones. Keys are not individually addressable, and there is no per-key mode in this project. The device is found through its hidraw node; see [protocol.md](protocol.md) for how.
 
 Check the revision before installing:
@@ -10,13 +19,13 @@ Check the revision before installing:
 lsusb -v -d 048d:ce00 | grep bcdDevice
 ```
 
-## Unsupported devices
+### Unsupported keyboards
 
 - Devices with the same id but bcdDevice 0.03 are per-key keyboards that use a different protocol. They are not supported, and this software does not check the revision for you: it matches on the USB id and the vendor usage page only. Check it yourself before installing.
 - Other ITE controllers (`048d:8910`, `048d:8297`, `048d:600b` and so on) are not supported.
 - Not compatible with the `tuxedo-drivers` `ite_8291` kernel module being loaded for the same device: both would own the HID device. Unload the module or do not install this package.
 
-## Hardware test results
+### Keyboard test results
 
 Tested on 2026-11-24 on one real ITE 8291 rev 0.02 laptop keyboard, with log `rgb-test-20261124-011715.log`. The test suite itself uses a fake keyboard, so these results are the only evidence from hardware. The per-item evidence is in [protocol.md](protocol.md).
 
@@ -35,7 +44,7 @@ Known limits:
 - Rainbow works but showed only red, orange, yellow and green on regions, so it seems not to use all 7 palette colours. This is not explained.
 - Raindrop did nothing on this revision, so it is not offered. The daemon refuses it unless you pass `--allow-unverified` (CLI) or the `allow_unverified` option (D-Bus).
 
-## Not tested yet
+### Keyboard: not tested yet
 
 - Wave directions other than left to right, and the direction byte on the other effects.
 - Behaviour across suspend and resume (the daemon re-applies the state after resume regardless).
@@ -46,9 +55,36 @@ Known limits:
 
 The open items and their status are tracked in [todo.md](../todo.md). The script used to test the installed package is described in [../tests/hardware/README.md](../tests/hardware/README.md).
 
+## Fans and battery
+
+Status: built and tested against a simulated sysfs tree only. The `qc71_laptop` module builds on kernel 7.0, but the A62 / G1555 MUV has not run it yet. Until it has, manual fan modes are refused unless you allow them (see [usage.md](usage.md)), and the automatic mode, which leaves everything to the firmware, is the default.
+
+What is known about this laptop's firmware (BIOS N.1.02, 2019):
+
+- It has the Uniwill WMI interface (`ABBC0F6D` to `ABBC0F72`), which `qc71_laptop` uses.
+- It does not have the `INOU0000` ACPI device that the mainline `uniwill-laptop` driver needs, so that driver cannot bind.
+- Whether the EC reports fan boost support (which decides whether `qc71_laptop` creates the fan control files) and whether the charge limit passes the module's BIOS check are not known yet.
+
+### Test plan
+
+Run these in order on the laptop, with the module installed and loaded (see [install.md](install.md)), and stop at the first surprise. Watch `sensors` or `avell-ctl fan status` in a second terminal.
+
+1. `sudo dmesg | grep -i qc71`: the module loads and lists its features (`fan-boost`, `charge-limit`).
+2. `avell-ctl fan status`: both fan speeds and the two fan temperatures look plausible against `sensors`.
+3. `avell-ctl fan fixed 60 --allow-unverified`: both fans change speed audibly within a few seconds, and `fan status` shows the new duty.
+4. `avell-ctl fan fixed 25` and `avell-ctl fan fixed 100`: the extremes work, and the fans never stop.
+5. `avell-ctl fan auto`: the firmware takes over again, and the keyboard backlight and performance mode keys work as before.
+6. A preset curve under load (a compile or `stress-ng --cpu 0`): the speed follows the temperature, and `avell-ctl fan full-speed-temp 75` forces full speed once the CPU passes 75 °C.
+7. Suspend and resume with a manual mode on: the fans run under firmware control while suspended and return to the mode after resume.
+8. `sudo systemctl kill -s KILL avell-ctld`: the unit's stop step hands the fans back to the firmware.
+9. `avell-ctl battery limit 80`, then charge past 80 %: charging stops near 80 %, and the limit survives a reboot.
+
+When steps 2 to 8 pass, the model goes into `VERIFIED_FAN_MODELS` in `cooling.py`, and the results and the date go on this page.
+
 ## Related documentation
 
 - [protocol.md](protocol.md): frames, evidence and the verified and unverified table.
+- [embedded-controller.md](embedded-controller.md): the EC path and what is unverified for fans and battery.
 - [usage.md](usage.md): how the limits show up in the CLI and GUI.
 - [safety.md](safety.md): what is sent to the device.
 - [install.md](install.md): installing after checking the revision.

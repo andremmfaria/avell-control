@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD polkit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Installed to /usr/share/polkit-1/actions/. -->
+<policyconfig>
+  <vendor>avell-control</vendor>
+  <vendor_url>https://github.com/andremmfaria/avell-control</vendor_url>
+  <action id="io.github.andremmfaria.AvellControl.keyboard">
+    <description>Control the keyboard backlight</description>
+    <message>Authentication is required to control the keyboard backlight</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <!--
+      The daemon runs as an unprivileged system user and asks polkit about callers that belong
+      to other users. Polkit refuses that ("Only trusted callers ... can use CheckAuthorization()
+      for subjects belonging to other identities") unless the caller is uid 0 or the action
+      owner. The owner must therefore be the daemon user, which has to match the name in
+      deploy/avell-control.sysusers and User= in deploy/avell-ctld.service
+      (deploy/check-deploy.sh and tests/test_deploy_policy.py enforce this).
+    -->
+    <annotate key="org.freedesktop.policykit.owner">unix-user:avell-control</annotate>
+  </action>
+  <!--
+    Fans and the battery charge limit. Wrong fan settings can let the machine run hot, so an
+    administrator password is asked once and kept for a few minutes (auth_admin_keep). To skip
+    the prompt for your own account, add a polkit rule (see docs/install.md).
+  -->
+  <action id="io.github.andremmfaria.AvellControl.hardware">
+    <description>Control the fans and the battery charge limit</description>
+    <message>Authentication is required to change fan control or the battery charge limit</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <!-- Same owner as the keyboard action, for the same reason. -->
+    <annotate key="org.freedesktop.policykit.owner">unix-user:avell-control</annotate>
+  </action>
+</policyconfig>

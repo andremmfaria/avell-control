@@ -11,7 +11,7 @@ pytest.importorskip("gi")
 
 from gi.repository import GLib  # noqa: E402
 
-from avell_keyboard_rgb.dbus_service import PolkitAuthorizer  # noqa: E402
+from avell_control.dbus_service import PolkitAuthorizer  # noqa: E402
 
 TRUSTED = (
     "Only trusted callers (e.g. uid 0 or an action owner) can use CheckAuthorization() "
@@ -32,7 +32,7 @@ class FailingConnection:
 
 def run_check(message: str) -> list[bool]:
     seen: list[bool] = []
-    PolkitAuthorizer().check(FailingConnection(message), ":1.5", seen.append)
+    PolkitAuthorizer().check(FailingConnection(message), ":1.5", "some.action", seen.append)
     return seen
 
 

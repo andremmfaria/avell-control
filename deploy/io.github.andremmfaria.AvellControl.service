@@ -1,0 +1,6 @@
+# Installed to /usr/share/dbus-1/system-services/. Lets a client start the daemon on demand.
+[D-BUS Service]
+Name=io.github.andremmfaria.AvellControl
+Exec=/bin/false
+User=avell-control
+SystemdService=avell-ctld.service

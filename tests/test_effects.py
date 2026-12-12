@@ -4,13 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from avell_keyboard_rgb.effects import (
+from avell_control.effects import (
     Sensors,
     SoftwareEffectEngine,
     create_effect,
     ramp,
 )
-from avell_keyboard_rgb.state import InvalidArgument
+from avell_control.state import InvalidArgument
 
 from .conftest import FakeScheduler
 

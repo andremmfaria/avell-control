@@ -22,7 +22,10 @@ jobs:
   package:
     runs-on: ubuntu-latest
     steps:
+      # The DKMS package ships the kernel module sources from the kmod/ submodule.
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       # rpm is only needed to inspect the .rpm; lintian to lint the .deb.
       - name: Install system packages
@@ -45,17 +48,21 @@ jobs:
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
 
       # Bytecode would be packaged by the tree copy, and it is Python version specific.
+      # Two packages from two definitions: the app (nfpm.yaml) and the kernel module sources
+      # for DKMS (nfpm-dkms.yaml).
       - name: Build .deb and .rpm (nfpm)
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           find src -name __pycache__ -prune -exec rm -rf {} +
           mkdir -p dist
-          nfpm package --packager deb --target dist/
-          nfpm package --packager rpm --target dist/
+          for config in nfpm.yaml nfpm-dkms.yaml; do
+            nfpm package --config "$config" --packager deb --target dist/
+            nfpm package --config "$config" --packager rpm --target dist/
+          done
           ls -l dist/
 
-      # Inspects both packages: payload paths and modes, dependency names, maintainer scripts.
+      # Inspects all four packages: payload paths and modes, dependency names, maintainer scripts.
       - name: Check package contents
         run: deploy/check-packages.sh dist
 

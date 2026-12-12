@@ -1,0 +1,64 @@
+#!/bin/sh
+# /usr/lib/avell-control/sysfs-helper: the root side of fan and battery control. It never sets a
+# fan speed; the unprivileged daemon does that through the files it is given here.
+#   access   give the avell-control group write access (0664) to the few sysfs files the daemon
+#            drives: pwm1_enable, pwm1, pwm2 (qc71 pwm hwmon chip), manual_control (qc71
+#            platform device) and charge_control_end_threshold (batteries).
+#   release  hand the fans back to the firmware if the daemon left them in manual mode.
+# Run by udev (99-avell-control.rules) when the qc71_laptop devices appear, and by
+# avell-ctld.service: "access" before the daemon starts, "release" after it stops, however it
+# stopped (a crash or SIGKILL included).
+# usage: sysfs-helper access|release [sysfs root, default /sys]
+set -u
+action=${1:-}
+sys=${2:-/sys}
+group=avell-control
+platform=$sys/devices/platform/qc71_laptop
+
+# The qc71 hwmon chip with the fan control files, if any.
+pwm_dir() {
+    for dir in "$sys"/class/hwmon/*; do
+        if [ "$(cat "$dir/name" 2>/dev/null)" = qc71_laptop.hwmon.pwm ]; then
+            echo "$dir"
+            return 0
+        fi
+    done
+    return 1
+}
+
+grant() {
+    for file in "$@"; do
+        [ -f "$file" ] || continue
+        chgrp "$group" "$file" && chmod 0664 "$file" || echo "sysfs-helper: cannot give $group write access to $file" >&2
+    done
+}
+
+case $action in
+access)
+    if dir=$(pwm_dir); then
+        grant "$dir/pwm1_enable" "$dir/pwm1" "$dir/pwm2"
+    fi
+    grant "$platform/manual_control"
+    for battery in "$sys"/class/power_supply/BAT*; do
+        grant "$battery/charge_control_end_threshold"
+    done
+    ;;
+release)
+    dir=$(pwm_dir) || dir=
+    manual=$(cat "$platform/manual_control" 2>/dev/null || echo 0)
+    enable=2
+    if [ -n "$dir" ]; then
+        enable=$(cat "$dir/pwm1_enable" 2>/dev/null || echo 2)
+    fi
+    if [ "$manual" != 0 ] || [ "$enable" != 2 ]; then
+        echo "sysfs-helper: handing the fans back to the firmware" >&2
+        [ -n "$dir" ] && { echo 2 > "$dir/pwm1_enable" || echo "sysfs-helper: cannot write $dir/pwm1_enable" >&2; }
+        echo 0 > "$platform/manual_control" 2>/dev/null || true
+    fi
+    ;;
+*)
+    echo "usage: sysfs-helper access|release [sysfs root]" >&2
+    exit 2
+    ;;
+esac
+exit 0

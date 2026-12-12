@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from avell_keyboard_rgb.state import (
+from avell_control.state import (
     InvalidArgument,
     ProfileNotFound,
     State,
