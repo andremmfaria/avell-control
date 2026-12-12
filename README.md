@@ -44,4 +44,4 @@ Packages are attached to each [release](https://github.com/andremmfaria/avell-co
 - [docs/embedded-controller.md](docs/embedded-controller.md): the EC, the kernel module and its sysfs files.
 - [docs/dbus-interface.md](docs/dbus-interface.md): the D-Bus contract between daemon and clients.
 - [todo.md](todo.md): open items and roadmap.
-- [LICENSE](LICENSE): MIT. The kernel module in `kmod/` is GPL-2.0, see [kmod/LICENSE](kmod/LICENSE).
+- [LICENSE](LICENSE): MIT. The kernel module in `kmod/` is GPL-2.0, see [its licence](https://github.com/pobrn/qc71_laptop/blob/master/LICENSE).
