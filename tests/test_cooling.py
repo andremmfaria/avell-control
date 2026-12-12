@@ -146,15 +146,17 @@ def test_default_is_auto_and_touches_nothing(crig: CoolingRig) -> None:
     assert crig.scheduler.pending == 0
 
 
-def test_unverified_model_needs_allow(crig: CoolingRig) -> None:
+def test_unverified_model_needs_allow(crig: CoolingRig, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cooling, "VERIFIED_FAN_MODELS", ())
     with pytest.raises(InvalidArgument, match="not verified"):
         crig.controller.set_fixed(50, {})
     assert crig.controller.config.mode == "auto"
     assert crig.pwm("pwm1_enable") == "2"
 
 
-def test_verified_model_needs_no_allow(crig: CoolingRig, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(cooling, "VERIFIED_FAN_MODELS", (A62_MODEL,))
+def test_verified_model_needs_no_allow(crig: CoolingRig) -> None:
+    # The A62 / G1555 MUV passed the hardware test on 2026-12-12.
+    assert A62_MODEL in cooling.VERIFIED_FAN_MODELS
     crig.controller.set_fixed(50, {})
     assert crig.pwm("pwm1_enable") == "1"
 
@@ -437,5 +439,5 @@ def test_snapshot_shapes(crig: CoolingRig) -> None:
     assert snap["fan_percent"] == [-1, -1]
     assert snap["pwm_enable"] == 2
     assert snap["target_percent"] == -1
-    assert snap["verified"] is False
+    assert snap["verified"] is True  # the A62 / G1555 MUV is verified
     assert isinstance(snap["temperatures"]["cpu"], float)

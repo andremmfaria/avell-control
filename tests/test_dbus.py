@@ -227,10 +227,10 @@ def test_cooling_over_bus(client: Client, env: Env) -> None:
     assert state["fan_rpm"] == [2600, 2400]
     assert state["temperatures"]["cpu"] == 50.0
     assert "balanced" in client.list_fan_presets()
-    with pytest.raises(ClientError) as info:
-        client.set_fan_fixed(50)
-    assert info.value.kind == "InvalidArgument"
-    assert "not verified" in info.value.message
+    # The A62 / G1555 MUV is verified, so a manual mode needs no allow_unverified; the refusal
+    # on other models is covered in test_cooling.py.
+    assert state["verified"] is True
+    client.set_fan_fixed(50)
     client.set_fan_fixed(60, {"allow_unverified": True})
     pwm = env.sysfs.pwm
     assert (pwm / "pwm1_enable").read_text().strip() == "1"

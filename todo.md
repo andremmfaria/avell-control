@@ -1,12 +1,12 @@
 # TODO
 
-Open items for the keyboard (first hardware test on 2026-11-24, see [docs/protocol.md](docs/protocol.md)) and for fans and battery (not tested on the laptop yet, see [docs/embedded-controller.md](docs/embedded-controller.md)). Results are in [docs/hardware.md](docs/hardware.md); development notes in [docs/development.md](docs/development.md).
+Open items for the keyboard (first hardware test on 2026-11-24, see [docs/protocol.md](docs/protocol.md)) and for fans and battery (fan control verified on 2026-12-12, see [docs/embedded-controller.md](docs/embedded-controller.md)). Results are in [docs/hardware.md](docs/hardware.md); development notes in [docs/development.md](docs/development.md).
 
 ## Fans and battery (0.2.0)
 
-- [ ] Enroll the DKMS signing key on branco (`sudo avell-control-enroll-key`, reboot, Enroll MOK), install `avell-control-dkms`, and check that `qc71_laptop` loads and which features it reports.
-- [ ] Run the fan and battery test plan in [docs/hardware.md](docs/hardware.md). If it passes, add the model to `VERIFIED_FAN_MODELS` in `cooling.py` and record the results.
-- [ ] Find out whether the charge limit appears on this BIOS (N.1.02) at all, and whether the EC keeps it across a power cycle.
+- [x] Enroll the DKMS signing key on branco, install `avell-control-dkms`, and check that `qc71_laptop` loads and which features it reports (2026-12-12: `super-key-lock fan-boost`).
+- [x] Run the fan and battery test plan in [docs/hardware.md](docs/hardware.md); the model is in `VERIFIED_FAN_MODELS` and the results are recorded (2026-12-12).
+- [x] Find out whether the charge limit appears on this BIOS (N.1.02): it does not (the module needs BIOS 1.14 or later and has no DMI match). Revisit if a newer BIOS turns up.
 - [ ] Check whether manual control stops the EC from switching the keyboard backlight level and performance mode on Fn keys, as upstream notes, and whether that matters while in a manual mode.
 - [ ] Send support for the A62 / G1555 MUV to qc71_laptop upstream once tested (the build fix is already pull request 24).
 - [ ] Propose a WMI based EC access path for the mainline `uniwill-laptop` driver, so laptops without the `INOU0000` ACPI device can use it (an RFC to the platform-driver-x86 list first).

@@ -8,7 +8,7 @@ It started as a keyboard backlight tool (formerly avell-keyboard-rgb) and grew t
 
 This is an independent, unofficial project, not affiliated with or endorsed by Avell, Uniwill, ITE or Clevo. Product names are used only to identify the hardware this software works with.
 
-Status: version 0.2.0. The keyboard backlight is verified on real hardware (2026-11-24). Fan and battery control are built and tested against a simulated sysfs tree, but not yet on the laptop, so manual fan modes are off until you allow them. See [docs/hardware.md](docs/hardware.md).
+Status: version 0.2.0. The keyboard backlight is verified on real hardware (2026-11-24), and manual fan control on the A62 / G1555 MUV (2026-12-12). The battery charge limit is not available on that laptop's BIOS. On other models manual fan modes are off until you allow them. See [docs/hardware.md](docs/hardware.md).
 
 ## Features
 

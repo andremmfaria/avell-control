@@ -100,7 +100,7 @@ Fan control needs the `qc71_laptop` kernel module (package `avell-control-dkms`,
 | `fan full-speed-temp CELSIUS` | The temperature (70 to 95, default 90) at or above which the fans run at 100 % in any manual mode |
 | `fan presets` | Lists the preset names |
 
-`fixed`, `preset` and `curve` take `--allow-unverified`. Manual fan control is not yet verified on any model, so these commands are refused without it (see [hardware.md](hardware.md)). The choice is stored, so you give it once.
+`fixed`, `preset` and `curve` take `--allow-unverified`. Manual fan control is verified on the A62 / G1555 MUV, where the flag is not needed; on other models these commands are refused without it (see [hardware.md](hardware.md)). The choice is stored, so you give it once.
 
 How the modes work:
 
@@ -143,7 +143,7 @@ Start `avell-control-gui` from the application menu (Avell Control) or a termina
 
 - **Overview.** Tiles for the CPU temperature, both fans and the battery, refreshed every 2 seconds. Temperatures are green, yellow from 65 °C and red from 85 °C. Below, one row per settings page with a summary; click it to open the page.
 - **Keyboard.** A keyboard outline with four bands: click a band to select that zone, then use the colour button. The Flash button blinks the selected zone. Then the backlight switch and brightness, the keyboard effect and its speed, the software effect with Start and Stop, and the profiles.
-- **Fans.** The driver and model, each fan's speed and duty, every temperature, and the controls: the mode (automatic, fixed speed, a preset curve, or a custom curve set with the CLI), the fixed speed, the full speed temperature, the current target and the last problem. Until the model is verified, the "Allow manual fan control" switch has to be on before a manual mode is accepted.
+- **Fans.** The driver and model, each fan's speed and duty, every temperature, and the controls: the mode (automatic, fixed speed, a preset curve, or a custom curve set with the CLI), the fixed speed, the full speed temperature, the current target and the last problem. On a model that is not verified (any but the A62 / G1555 MUV), the "Allow manual fan control" switch has to be on before a manual mode is accepted.
 - **Battery.** The charge and status, and the charge limit: a switch and the percentage.
 
 A banner shows when the daemon is not running (see [troubleshooting.md](troubleshooting.md)). The app has no controls for the keyboard effect palette or direction, or for editing a curve point by point; use the CLI for those.

@@ -57,7 +57,7 @@ The open items and their status are tracked in [todo.md](../todo.md). The script
 
 ## Fans and battery
 
-Status: built and tested against a simulated sysfs tree only. The `qc71_laptop` module builds on kernel 7.0, but the A62 / G1555 MUV has not run it yet. Until it has, manual fan modes are refused unless you allow them (see [usage.md](usage.md)), and the automatic mode, which leaves everything to the firmware, is the default.
+Status: manual fan control is verified on the A62 / G1555 MUV (hardware test on 2026-12-12, results below), so manual modes need no `--allow-unverified` on this model. The automatic mode, which leaves everything to the firmware, stays the default. The battery charge limit is not available on this BIOS (see the results).
 
 What is known about this laptop's firmware (BIOS N.1.02, 2019):
 
@@ -80,6 +80,27 @@ Run these in order on the laptop, with the module installed and loaded (see [ins
 9. `avell-ctl battery limit 80`, then charge past 80 %: charging stops near 80 %, and the limit survives a reboot.
 
 When steps 2 to 8 pass, the model goes into `VERIFIED_FAN_MODELS` in `cooling.py`, and the results and the date go on this page.
+
+### Fan and battery test results
+
+Tested on 2026-12-12 on the A62 / G1555 MUV (BIOS N.1.02, kernel 7.0.0-48, `qc71_laptop` from the `kmod/` submodule, signed with an enrolled MOK under Secure Boot). Steps 2 to 8 passed, so the model is in `VERIFIED_FAN_MODELS`.
+
+| Step | Result |
+|---|---|
+| 1. Module loads | Passed for fans: features `super-key-lock fan-boost`. No `charge-limit`: the module finds no DMI match for this model, and its BIOS check needs version 1.14 or later, so the battery submodule returns ENODEV. |
+| 2. Readings | Passed. Idle at about 2220 and 2265 rpm; `fan1_temp` 52 °C against a CPU package of 50 °C and an ACPI zone of 52 °C. |
+| 3. Fixed 60 % | Passed. Both fans went from about 2240 rpm to about 3820 and 3900 rpm within 2 seconds and held steady; `pwm1_enable` 1, `manual_control` 1. |
+| 4. Extremes | Passed. 25 %: about 1880 and 1920 rpm, never stopping. 100 %: about 5500 and 5620 rpm. |
+| 5. Back to auto | Passed. `pwm1_enable` 2, `manual_control` 0, fans back to about 2220 rpm. The keyboard backlight keys work as before. The performance key beside the power button produced no event on any path (input devices, HID reports, the three WMI event GUIDs, CPU power limits, turbo, frequency cap, TCC offset), with or without the module, so there was nothing for the module to break. |
+| 6. Curve under load | Passed after one fix. The balanced curve under `stress-ng --cpu 0` went to 60 %, 68 % and then 100 % (forced) at 75 °C or more, and came back down in small steps. The first run found that single CPU cores jump 15 °C or more for about a second on short bursts of work, which made the fans surge at 50 °C; the policy now uses the lowest of the last three readings (see [usage.md](usage.md)). |
+| 7. Suspend and resume | Passed on two cycles. The fans went to the firmware 1 second before sleep and fixed 40 % came back on resume. |
+| 8. Daemon killed | Passed. `ExecStopPost` handed the fans back within about 0.5 seconds; systemd restarted the daemon after 2 seconds and it re-applied fixed 40 %. |
+| 9. Charge limit | Not possible: the driver offers no charge limit on this BIOS (step 1). |
+
+Other findings:
+
+- Under firmware control the EC does not update the duty registers: `pwm2` keeps the last value written in manual mode. The duty is not reported in automatic mode.
+- The CPU package power limits read PL1 = PL2 = 35 W. The DSDT applies power limits, TCC offset and turbo from the EC through SMI (EC queries `_Q70` to `_Q72`) and caps performance through `_PPC` (`_Q40` to `_Q47`).
 
 ## Related documentation
 

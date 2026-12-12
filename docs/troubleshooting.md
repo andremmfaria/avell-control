@@ -42,7 +42,7 @@ The module loaded, but did not create the fan control files, because the EC did 
 
 ## Fans: "not verified on this model"
 
-Manual fan control is refused until you allow it, because it has not been tested on the laptop yet. Use `--allow-unverified` once, or the switch on the Fans page. See [safety.md](safety.md) for what protects the fans meanwhile.
+Manual fan control is refused until you allow it on models that have not passed the hardware test. The A62 / G1555 MUV has; if you see this there, check `avell-ctl fan status` for the model name the driver reports. Use `--allow-unverified` once, or the switch on the Fans page. See [safety.md](safety.md) for what protects the fans meanwhile.
 
 ## Fans: permission denied on pwm or manual_control
 

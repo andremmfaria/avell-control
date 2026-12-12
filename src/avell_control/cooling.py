@@ -76,9 +76,9 @@ PRESETS: dict[str, list[tuple[int, int]]] = {
 }
 DEFAULT_CURVE = PRESETS["balanced"]
 
-# DMI product names on which manual fan control passed the hardware test. Empty until the
-# A62 / G1555 MUV test is done (see docs/hardware.md).
-VERIFIED_FAN_MODELS: tuple[str, ...] = ()
+# DMI product names on which manual fan control passed the hardware test (results and date in
+# docs/hardware.md).
+VERIFIED_FAN_MODELS: tuple[str, ...] = ("Avell G1555 MUV / A62 MUV",)
 
 
 class HardwareError(OSError):

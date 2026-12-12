@@ -22,7 +22,7 @@ This page describes what the daemon sends to the keyboard, the rules it follows 
 The fan controller is written so that a mistake, a crash or a missing reading ends with the firmware in charge, never with stopped or stuck fans.
 
 - **Automatic by default.** Until you choose a manual mode, the daemon only reads fan speeds and temperatures. It writes nothing to the EC.
-- **Unverified models need consent.** Manual modes are refused unless the model is in the verified list or you allowed it (`--allow-unverified`, the app's switch, or the D-Bus option `allow_unverified`). The list is empty until the hardware test passes (see [hardware.md](hardware.md)).
+- **Unverified models need consent.** Manual modes are refused unless the model is in the verified list or you allowed it (`--allow-unverified`, the app's switch, or the D-Bus option `allow_unverified`). The list holds the models that passed the hardware test; today that is the A62 / G1555 MUV (see [hardware.md](hardware.md)).
 - **Never below 25 %.** No speed under 25 % is accepted or written, so a manual mode can never stop the fans.
 - **Full speed when hot.** At or above the full speed temperature (70 to 95 °C, default 90) on any sensor, both fans run at 100 % whatever the mode, until the temperature drops again. The temperature has to stay there for 4 seconds (three readings 2 seconds apart) first, so one-second spikes of a single CPU core do not trigger it.
 - **Back to the firmware on any failure.** If no temperature can be read, if a write fails, or if `pwm1_enable` does not read back as manual after a write, the daemon hands the fans back to the firmware (`pwm1_enable` 2, `manual_control` 0), records the error, and retries later.
