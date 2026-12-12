@@ -14,7 +14,7 @@ Status: version 0.2.0. The keyboard backlight is verified on real hardware (2026
 
 - **Keyboard:** four zone colours, brightness 0 to 50, firmware effects (breathing, wave, rainbow, flashing, gradient), software effects run by the daemon (`cpu-temp`, `battery`, `fade`), named profiles.
 - **Fans:** speeds and temperatures, automatic (firmware) mode, a fixed speed, three preset curves or your own curve. Never below 25 %, full speed at a temperature you choose (90 °C by default), and back to firmware control on any error, on suspend and when the daemon stops.
-- **Performance:** the firmware's office and gaming modes, which set the CPU power limits (35/35 W and 50/55 W on the A62), fan boost (the firmware's full speed, as the key beside the power button) and the Windows key lock.
+- **Performance:** the firmware's office and gaming modes, which set the CPU power limits (35/35 W and 50/55 W on the A62), the key beside the power button, which toggles them, fan boost (the firmware's full speed) and the Windows key lock.
 - **Battery:** stop charging at a limit from 50 to 100 %, re-applied at every start, where the firmware has one (the A62's does not).
 - **App:** a sidebar with Overview, Keyboard, Fans and Battery pages.
 - The daemon runs as an unprivileged user and never writes keyboard or EC firmware.

@@ -129,5 +129,5 @@ def test_performance_status_without_support() -> None:
     text = cli._format_cooling(
         {"mode": "auto", "fan_boost": 1, "performance_mode": "gaming", "super_key_lock": 0}
     )
-    assert "fan boost on, from the key" in text
+    assert "fan boost on" in text
     assert "performance     : gaming" in text and "super key       : unlocked" in text

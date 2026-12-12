@@ -149,14 +149,14 @@ Fan control needs the `qc71_laptop` kernel module (see [embedded-controller.md](
 
 | Method | Behaviour |
 |---|---|
-| `SetFanAuto()` | The firmware drives the fans. The default. Also ends fan boost, whether `SetFanBoost` or the fan boost key started it. |
-| `SetFanBoost()` | The firmware's own full speed state, the same one the fan boost key toggles. Needs the module's `fan_boost` file (`fan_boost_available`); otherwise `InvalidArgument`. In `auto` mode the daemon leaves the key's choice alone. |
+| `SetFanAuto()` | The firmware drives the fans. The default. Also ends fan boost. |
+| `SetFanBoost()` | The firmware's own full speed state. Needs the module's `fan_boost` file (`fan_boost_available`); otherwise `InvalidArgument`. |
 | `SetFanFixed(u percent, a{sv} options)` | Both fans at `percent`, 25 to 100. |
 | `SetFanCurve(a(uu) points, a{sv} options)` | A curve of 2 to 8 (temperature, percent) points: temperatures 30 to 95 and strictly rising, percents 25 to 100 and never falling. It follows the hottest sensor, smoothed so a rise counts once it has lasted 4 seconds, with 4 °C of hysteresis on the way down. |
 | `SetFanPreset(s name, a{sv} options)` | One of the names from `ListFanPresets`, applied as a curve. |
 | `SetFullSpeedTemperature(u celsius)` | 70 to 95. At or above it on any sensor, manual modes run at 100 %. |
 | `ListFanPresets()` | The preset names: `quiet`, `balanced`, `performance`. |
-| `SetPerformanceMode(s mode)` | `office` or `gaming`: the EC sets the CPU power limits and its fan table from it (35/35 W and 50/55 W on the A62). Stored and re-applied at every start and after resume. Needs the module's `performance_mode` file; otherwise `InvalidArgument`. |
+| `SetPerformanceMode(s mode)` | `office` or `gaming`: the EC sets the CPU power limits and its fan table from it (35/35 W and 50/55 W on the A62). Stored and re-applied at every start and after resume. The key beside the power button toggles the mode in the EC; the daemon notices within 5 seconds, stores the new mode and emits `Changed`. Needs the module's `performance_mode` file; otherwise `InvalidArgument`. |
 | `SetSuperKeyLock(b locked)` | Locks or unlocks the Windows (super) key. Stored and re-applied like the performance mode. Needs the module's `super_key_lock` file. |
 | `GetCoolingState()` | `a{sv}` with `driver` (s, empty when no module), `model` (s), `control_available` (b), `verified` (b, the model is in the verified list), `mode` (s: `auto`, `boost`, `fixed`, `curve`), `fixed_percent` (integer), `curve` (av of two numbers each), `full_speed_temp` (integer), `allow_unverified` (b), `manual_active` (b), `pwm_enable` (integer: 0 full, 1 manual, 2 automatic), `target_percent` (integer, -1 in automatic mode), `forced_full` (b), `fan_rpm` and `fan_percent` (av of integers, -1 when unknown; `fan_percent` is all -1 while `pwm_enable` is 2, because the EC does not keep the duty current then), `temperatures` (a{sv} of doubles, `cpu` plus the EC sensors), `last_error` (s), `fan_boost_available` (b), `fan_boost` (integer: 1 on, 0 off, -1 unknown), `performance_modes` (as, empty when not offered), `performance_mode` (s, the active one, empty when unknown), `configured_performance_mode` (s, empty when unmanaged), `super_key_lock_available` (b), `super_key_lock` (integer: 1 locked, 0 unlocked, -1 unknown), `platform_error` (s, why a stored performance mode or super key lock could not be applied). |
 

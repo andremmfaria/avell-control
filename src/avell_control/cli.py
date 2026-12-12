@@ -30,7 +30,7 @@ examples:
 fans and battery (need the qc71_laptop kernel module, package avell-control-dkms):
   avell-ctl fan status                        speeds, temperatures, mode
   avell-ctl fan auto                          firmware control (the default)
-  avell-ctl fan boost                         the firmware's full speed (the fan boost key)
+  avell-ctl fan boost                         the firmware's full speed
   avell-ctl fan fixed 50 --allow-unverified   both fans at 50 %, 25 to 100
   avell-ctl fan preset quiet --allow-unverified
   avell-ctl fan curve 45:25 60:40 70:60 80:85 --allow-unverified
@@ -188,7 +188,7 @@ def build_parser() -> argparse.ArgumentParser:
     fsub = p.add_subparsers(dest="action", required=True, metavar="ACTION")
     fsub.add_parser("status", help="fan speeds, temperatures and the active mode")
     fsub.add_parser("auto", help="hand the fans to the firmware (the default)")
-    fsub.add_parser("boost", help="the firmware's full speed mode, as the fan boost key")
+    fsub.add_parser("boost", help="the firmware's full speed mode")
     fsub.add_parser("presets", help="list curve presets")
     allow_help = "allow manual fan control on a model where it is not verified yet"
     pp = fsub.add_parser("fixed", help="both fans at one speed")
@@ -272,7 +272,7 @@ def _format_cooling(state: dict[str, Any]) -> str:
     enable = {0: "full speed", 1: "manual", 2: "firmware"}.get(state.get("pwm_enable", -1), "?")
     boost = state.get("fan_boost", -1)
     if boost == 1 and mode == "auto":
-        mode += " (fan boost on, from the key)"
+        mode += " (fan boost on)"
     lines = [
         f"driver          : {driver}",
         "fan control     : "

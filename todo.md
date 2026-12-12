@@ -9,7 +9,7 @@ Open items for the keyboard (first hardware test on 2026-11-24, see [docs/protoc
 - [x] Find out whether the charge limit appears on this BIOS (N.1.02): the module does not offer it (no DMI match).
 - [x] Find out whether this EC (Tongfang GK5CP, BIOS N.1.02) implements the charge register `0x07B9`: a read-only dump (the fork's `ec-readonly-dump` branch, module parameter `ecdump`) shows `0x07B9` = 0 and the capability byte `0x078E` = 0, so this EC reports no charge limit support. The vendor's Gaming Center has no charge limit for it either.
 - [ ] Check whether manual control stops the EC from switching the keyboard backlight level and performance mode on Fn keys, as upstream notes, and whether that matters while in a manual mode.
-- [ ] Test at the keyboard with the fork's module: the fan boost key in office and in gaming mode (the module should put the selected mode back when boost ends), `avell-ctl superkey lock`, Fn lock (`0x074E` bit 4, hidden by the module on this BIOS) and the power LED setting (`0x07A5` bits 0 and 1).
+- [ ] Expose Fn lock (`0x074E` bit 4, tested working) in the module fork and avell-control; the module hides `fn_lock` on this BIOS.
 - [ ] Find out whether fan always on and reduced duty cycle (`0x07A3`) do anything on this EC, with the laptop cool enough for the fans to idle down.
 - [ ] Send the performance mode and fan boost changes of the fork upstream (qc71_laptop), and mention the office mode problem on issue 25.
 - [ ] Read XMG's changelog for BIOS N.1.05 and EC 1.12.62 (XMG CORE 15 M19, a GK5CP sister board) from download.schenker-tech.de in a browser.

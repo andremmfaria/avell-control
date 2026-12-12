@@ -552,3 +552,32 @@ def test_platform_settings_persist(prig: CoolingRig) -> None:
         CoolingConfig.from_dict({"performance_mode": "turbo"})
     with pytest.raises(InvalidArgument):
         CoolingConfig.from_dict({"super_key_lock": "yes"})
+
+
+def test_performance_key_change_is_adopted(prig: CoolingRig) -> None:
+    prig.controller.set_performance_mode("gaming")
+    changes = prig.changes
+    # The key beside the power button switches the EC to office with no event.
+    (prig.sysfs.platform / "performance_mode").write_text("office\n")
+    prig.scheduler.advance(cooling.PLATFORM_POLL_SECONDS)
+    assert prig.controller.config.performance_mode == "office"
+    assert prig.store.load().performance_mode == "office"
+    assert prig.changes > changes
+    # A resume re-applies the adopted choice, not the old one.
+    prig.controller.suspend()
+    prig.controller.resume()
+    assert platform_file(prig, "performance_mode") == "office"
+
+
+def test_performance_key_change_while_unmanaged_only_notifies(prig: CoolingRig) -> None:
+    changes = prig.changes
+    (prig.sysfs.platform / "performance_mode").write_text("gaming\n")
+    prig.scheduler.advance(cooling.PLATFORM_POLL_SECONDS)
+    assert prig.controller.config.performance_mode is None
+    assert prig.changes > changes
+
+
+def test_platform_poll_stops_on_suspend(prig: CoolingRig) -> None:
+    assert prig.scheduler.pending >= 1
+    prig.controller.suspend()
+    assert prig.scheduler.pending == 0

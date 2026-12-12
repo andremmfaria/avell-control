@@ -20,8 +20,10 @@ Platform settings, applied at start, after resume and whenever the module appear
 
 - Performance mode ("office" or "gaming"), where the module offers performance_mode. The EC
   sets the CPU power limits and its own fan table from it (35/35 W and 50/55 W on the A62).
-- Fan boost is the EC's own full speed state, the "boost" fan mode. The fan boost key toggles
-  the same state; in "auto" the daemon leaves the key's choice alone.
+  The key beside the power button toggles it in the EC; the daemon adopts that as the stored
+  choice, so a resume does not undo it.
+- Fan boost is the EC's own full speed state, the "boost" fan mode. In "auto" the daemon leaves
+  it alone if something else turned it on.
 - Super key lock (the Windows key), where the module offers super_key_lock.
 """
 
@@ -72,6 +74,9 @@ CHARGE_LIMIT_MAX = 100
 
 TICK_SECONDS = 2.0
 RETRY_SECONDS = 10.0
+# The performance key beside the power button switches the EC's mode with no event, so the daemon
+# looks every PLATFORM_POLL_SECONDS and takes a change as the user's new choice.
+PLATFORM_POLL_SECONDS = 5.0
 # Single CPU cores jump 20 C or more for about a second on short bursts of work (measured on the
 # A62: 47 C to 62 C and back). The fan policy uses the lowest of the last SMOOTH_SAMPLES readings,
 # so a rise counts only once it has lasted (SMOOTH_SAMPLES - 1) * TICK_SECONDS = 4 s, and a fall
@@ -529,6 +534,8 @@ class CoolingController:
         self.hottest: float | None = None
         self._tick_handle: object | None = None
         self._retry_handle: object | None = None
+        self._platform_handle: object | None = None
+        self._seen_performance_mode: str | None = None
         self._recent: deque[float] = deque(maxlen=SMOOTH_SAMPLES)
         self._suspended = False
         self._last_logged: dict[str, str] = {}
@@ -570,7 +577,7 @@ class CoolingController:
     def _cancel_timers(self) -> None:
         # The readings are only consecutive while the tick runs; start the window afresh.
         self._recent.clear()
-        for name in ("_tick_handle", "_retry_handle"):
+        for name in ("_tick_handle", "_retry_handle", "_platform_handle"):
             handle = getattr(self, name)
             if handle is not None:
                 self._scheduler.cancel(handle)
@@ -592,6 +599,7 @@ class CoolingController:
         self._apply_charge_limit()
         self._apply_platform()
         self._apply_fans()
+        self._schedule_platform_poll()
         if not self.found.driver:
             # The module may load after the daemon starts, even in auto mode, where the status
             # still has to show it: at boot udev loads it when the WMI device appears, with no
@@ -691,6 +699,37 @@ class CoolingController:
             self.fan_error = str(exc)
         self.manual_active = False
         self.target_percent = None
+
+    def _schedule_platform_poll(self) -> None:
+        if (
+            self._platform_handle is None
+            and not self._suspended
+            and self.found.performance_mode_file is not None
+        ):
+            with contextlib.suppress(HardwareError):
+                self._seen_performance_mode = self.hardware.performance_mode(self.found)
+            self._platform_handle = self._scheduler.call_later(
+                PLATFORM_POLL_SECONDS, self._platform_poll
+            )
+
+    def _platform_poll(self) -> None:
+        """Notice the performance key: adopt a mode changed on the laptop as the stored one."""
+        self._platform_handle = None
+        try:
+            mode = self.hardware.performance_mode(self.found)
+        except HardwareError:
+            mode = None
+        if mode in PERFORMANCE_MODES and mode != self._seen_performance_mode:
+            self._seen_performance_mode = mode
+            if self.config.performance_mode is not None and mode != self.config.performance_mode:
+                log.info("performance mode changed on the laptop to %s, keeping it", mode)
+                self.config.performance_mode = mode
+                try:
+                    self.store.save(self.config)
+                except OSError as exc:
+                    log.error("cannot store cooling settings: %s", exc)
+            self._notify()
+        self._schedule_platform_poll()
 
     def _schedule_retry(self) -> None:
         if self._retry_handle is None and not self._suspended:
@@ -798,7 +837,7 @@ class CoolingController:
     def set_auto(self) -> None:
         self.config.mode = "auto"
         self._commit()
-        # Choosing automatic ends fan boost too, whether the boost mode or the key started it.
+        # Choosing automatic ends fan boost too, whatever turned it on.
         with contextlib.suppress(HardwareError):
             if self.hardware.fan_boost(self.found):
                 self.hardware.set_fan_boost(self.found, False)

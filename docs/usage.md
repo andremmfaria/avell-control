@@ -94,7 +94,7 @@ Fan control needs the `qc71_laptop` kernel module (package `avell-control-dkms`,
 |---|---|
 | `fan status` | Driver and model, mode, full speed temperature, who drives the fans, the current target, each fan's speed and, in a manual mode, its duty (the firmware does not keep the duty current under automatic control), every temperature, and the last error |
 | `fan auto` | Hands the fans to the firmware. This is the default. It also ends fan boost |
-| `fan boost` | The firmware's own full speed mode (about 5500 rpm on the A62), the same state the fan boost key beside the power button toggles |
+| `fan boost` | The firmware's own full speed mode (about 5500 rpm on the A62) |
 | `fan fixed PERCENT` | Both fans at one speed, 25 to 100 |
 | `fan preset NAME` | One of the preset curves: `quiet`, `balanced`, `performance` |
 | `fan curve TEMP:PERCENT ...` | Your own curve of 2 to 8 points |
@@ -128,7 +128,7 @@ avell-ctl fan auto
 
 Settings are stored in `/var/lib/avell-control/cooling.json` and re-applied at start and after resume.
 
-In `auto` the fan boost key keeps working: the firmware runs the fans at full speed until you press it again, and `fan status` shows "fan boost on, from the key". `fan auto` ends it.
+The key beside the power button (called "Turbo Booster" in Avell's manual) switches the performance mode, not the fans: see below.
 
 ## Performance mode and the Windows key
 
@@ -142,7 +142,7 @@ These need the module from the `avell-control-dkms` package (its `performance_mo
 | `superkey lock` / `superkey unlock` | Disables or enables the Windows (super) key |
 | `superkey status` | Whether the key is locked |
 
-The firmware sets the power limits itself; the mode only chooses between its two settings. The mode holds in every fan mode: with a manual fan speed or curve, office mode still keeps the CPU at the office limits. Both settings are stored and re-applied at start and after resume, because the firmware starts in its own default mode (office on the A62). Until you choose one, the daemon leaves the firmware's mode alone.
+The key beside the power button toggles between the two modes in the firmware; the daemon notices within 5 seconds and keeps the new mode as the stored one. The firmware sets the power limits itself; the mode only chooses between its two settings. The mode holds in every fan mode: with a manual fan speed or curve, office mode still keeps the CPU at the office limits. Both settings are stored and re-applied at start and after resume, because the firmware starts in its own default mode (office on the A62). Until you choose one, the daemon leaves the firmware's mode alone.
 
 Measured on the A62 under a full load on all threads: gaming held 55 W for the 55 second window at up to 84 °C, office about 40 W at 2.6 GHz.
 

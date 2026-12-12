@@ -103,7 +103,7 @@ Other findings:
 
 - Under firmware control the EC does not update the duty registers: `pwm2` keeps the last value written in manual mode. The duty is not reported in automatic mode.
 - The CPU package power limits read PL1 = PL2 = 35 W. This is the EC's office mode, which upstream qc71_laptop selected on every return to automatic fan control (see below). The DSDT applies power limits, TCC offset and turbo from the EC through SMI (EC queries `_Q70` to `_Q72`) and caps performance through `_PPC` (`_Q40` to `_Q47`).
-- The key beside the power button is "Turbo Booster" in Avell's manual: it toggles the EC's fan boost (WMI event `0xA7`), not a performance mode.
+- The key beside the power button is "Turbo Booster" in Avell's manual, which says it turns on fan turbo. On this EC it switches the performance mode instead: each press toggles `0x0751` bit 7 (`0xA0` office, `0x20` gaming) and the CPU limits follow, with no WMI event, input event or ACPI notification. That is why step 5 saw nothing. The daemon notices the change within 5 seconds and keeps it as the stored mode.
 
 ### Performance mode and other EC features
 
@@ -119,7 +119,14 @@ Tested on 2026-12-12 on the same machine, writing EC registers one at a time thr
 | Charge limit (`0x07B9` = 70) | Not implemented by the EC: still charging after 2 minutes at 84 to 86 %, no "reached" bit. Charging profile (`0x07A6`) had no effect either. |
 | Fan always on, reduced duty cycle (`0x07A3` bits 6 and 5) | No visible effect at 67 °C idle, where the fans never stop anyway. Not exposed. |
 
-Not tested yet, because they need someone at the keyboard: the fan boost key with the fork's module, the Windows key lock (`superkey lock`), Fn lock (`0x074E` bit 4) and the power LED setting (`0x07A5` bits 0 and 1).
+Tested at the keyboard on the same evening:
+
+| Feature | Result |
+|---|---|
+| Performance key (beside the power button) | Works as an office/gaming toggle in the EC, as above. With the fork and the daemon, each press was taken as the stored mode within 5 seconds. |
+| Windows key lock (`superkey lock`) | Works: the key no longer opens the overview. |
+| Fn lock (`0x074E` bit 4) | Works: with the bit set, the F keys do their special function without Fn. The module hides `fn_lock` on this BIOS, so it is not in avell-control yet. |
+| Power LED setting (`0x07A5` bits 0 and 1 = 2, "none") | No effect: the power LED stayed green. |
 
 ## Related documentation
 
